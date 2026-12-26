@@ -68,7 +68,11 @@ for(const file of htmlFiles){
 }
 
 const robots=fs.readFileSync('robots.txt','utf8');
-for(const b of ['Googlebot','Google-Extended','Bingbot','GPTBot','OAI-SearchBot'])if(!robots.includes('User-agent: '+b))fail('robots missing '+b);
+for(const b of ['Googlebot','Google-Extended','Bingbot','GPTBot','OAI-SearchBot','ClaudeBot','PerplexityBot','CCBot'])if(!robots.includes('User-agent: '+b))fail('robots missing '+b);
+if(!robots.includes('Disallow: /admin/'))fail('robots must block /admin/ for all listed crawlers');
+const policyLines=robots.split('Sitemap:')[0].split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean);
+const firstRule=policyLines.findIndex(x=>/^(?:Allow|Disallow):/i.test(x));
+if(firstRule<0||policyLines.slice(firstRule).some(x=>/^User-agent:/i.test(x)))fail('robots user-agent declarations must share one rule group so /admin/ remains blocked');
 const home=fs.readFileSync('index.html','utf8');
 for(const p of ['ADHD Mom Reset System: 30-Day Planner','ADHD Mom Survival Manual','Complete ADHD Mom Reset Bundle'])if(!home.includes(p))fail('Homepage missing '+p);
 if(failed)process.exit(1);
