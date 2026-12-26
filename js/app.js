@@ -79,6 +79,28 @@ function twoTap(btn, armedLabel, action) {
   });
 }
 
+/* Privacy-conscious event bridge: never reads notes, tasks or form values. */
+function trackSiteEvent(name, parameters) {
+  const safe=Object.assign({page_path:location.pathname},parameters||{});
+  try { if(typeof window.gtag==='function') window.gtag('event',name,safe); } catch(e) {}
+  try { window.dataLayer=window.dataLayer||[]; window.dataLayer.push(Object.assign({event:name},safe)); } catch(e) {}
+  try { window.dispatchEvent(new CustomEvent('adhd:analytics',{detail:Object.assign({event:name},safe)})); } catch(e) {}
+}
+function initConversionSignals() {
+  trackSiteEvent('page_view');
+  document.addEventListener('click',event=>{
+    const link=event.target&&event.target.closest?event.target.closest('a[href]'):null;
+    if(!link)return;
+    let target; try{target=new URL(link.href,location.href);}catch(e){return;}
+    if(/gumroad\.com$/i.test(target.hostname)){
+      const product=/aqitk/.test(target.pathname)?'free_reset':/kwordo/.test(target.pathname)?'planner':/kqmfr/.test(target.pathname)?'manual':/uifhhn/.test(target.pathname)?'bundle':'unknown';
+      trackSiteEvent(product==='free_reset'?'free_reset_click':'gumroad_product_click',{product});
+    } else if(target.origin===location.origin&&target.pathname!==location.pathname){
+      trackSiteEvent(target.pathname.indexOf('/blog/')===0?'blog_navigation':'internal_navigation',{destination_path:target.pathname});
+    }
+  },true);
+}
+
 function debounce(fn, ms) {
   let t;
   return function () {
@@ -440,6 +462,7 @@ const LEGACY_HASH = {
 function initNavigation() {
   pageState.original = document.title;
   hideInjectedFrames();
+  initConversionSignals();
 
   const toggle = document.querySelector('.menu-toggle');
   const nav = document.querySelector('.main-nav');
@@ -829,15 +852,23 @@ function initTimer() {
   }
 
   /* ----- the clock ----- */
+  let tickTock=false;
   function playTick() {
     try {
-      if (!tickCheck || !tickCheck.checked || !audioCtx) return;
-      const t = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = 'square';
-      o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.03);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-      o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + 0.06);
-    } catch (e) {}
+      if(!tickCheck||!tickCheck.checked||!audioCtx)return;
+      tickTock=!tickTock;
+      const t=audioCtx.currentTime;
+      const scale=Math.max(0,Math.min(1,Number(volume?volume.value:40)/100));
+      if(!scale)return;
+      const length=Math.max(1,Math.floor(audioCtx.sampleRate*0.022));
+      const buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate);
+      const data=buffer.getChannelData(0);
+      for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length);
+      const source=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();
+      source.buffer=buffer; filter.type='bandpass'; filter.frequency.setValueAtTime(tickTock?1700:2200,t); filter.Q.value=1.15;
+      gain.gain.setValueAtTime(0.0001,t); gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,0.022*scale),t+0.002); gain.gain.exponentialRampToValueAtTime(0.0001,t+0.022);
+      source.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);source.start(t);source.stop(t+0.024);
+    }catch(e){}
   }
 
   let lastSec = -1;
@@ -860,11 +891,21 @@ function initTimer() {
     });
   }
 
+  let lastNoticeUpdate=0;
+  function updateTimerNotice(force) {
+    if(!running||!notifyCheck||!notifyCheck.checked||!('Notification' in window)||Notification.permission!=='granted'||!('serviceWorker' in navigator))return;
+    const now=Date.now(); if(!force&&now-lastNoticeUpdate<15000)return; lastNoticeUpdate=now;
+    const seconds=Math.max(0,Math.ceil((endTime-now)/1000));
+    navigator.serviceWorker.ready.then(reg=>{if(reg.active)reg.active.postMessage({type:'ADHD_TIMER_NOTICE',title:mode==='break'?'Break timer':'Focus timer',body:fmt(seconds)+' remaining · '+(mode==='break'?'Break':'Focus')});}).catch(()=>{});
+  }
+  function clearTimerNotice() {
+    if(!('serviceWorker' in navigator))return;
+    navigator.serviceWorker.ready.then(reg=>{if(reg.active)reg.active.postMessage({type:'ADHD_TIMER_NOTICE_CLEAR'});}).catch(()=>{});
+  }
   function tick() {
-    remaining = Math.max(0, Math.round((endTime - Date.now()) / 1000));
-    if (running && remaining > 0 && remaining !== lastSec) { lastSec = remaining; playTick(); }
-    render();
-    if (remaining <= 0) complete();
+    remaining=Math.max(0,Math.round((endTime-Date.now())/1000));
+    if(running&&remaining>0&&remaining!==lastSec){lastSec=remaining;playTick();}
+    render(); if(remaining>0)updateTimerNotice(false); if(remaining<=0)complete();
   }
 
   function setFocusState() {
@@ -875,7 +916,7 @@ function initTimer() {
   function complete() {
     clearInterval(interval);
     running = false;
-    releaseScreen(); stopNoise(); chime();
+    releaseScreen(); stopNoise(); clearTimerNotice(); chime();
     notifyDone(mode === 'break' ? 'Break is over' : 'Time’s up', mode === 'break' ? 'Ready when you are.' : 'Nice work. Take a breath.');
     const wasExt = ext;
     const mins = Math.max(1, Math.round(totalSeconds / 60));
@@ -925,6 +966,7 @@ function initTimer() {
     if (mode === 'break') breakIdea.textContent = '💡 ' + IDEAS[Math.floor(Math.random() * IDEAS.length)];
     pageState.timerText = null;
     endTime = Date.now() + remaining * 1000;
+    updateTimerNotice(true);
     clearInterval(interval);
     interval = setInterval(tick, 250);
     lockScreen();
@@ -938,7 +980,7 @@ function initTimer() {
     if (!running) return;
     clearInterval(interval);
     running = false;
-    releaseScreen(); stopNoise();
+    releaseScreen(); stopNoise(); clearTimerNotice();
     pageState.timerText = null;
     refreshTitle();
     startBtn.textContent = 'Resume';
@@ -949,7 +991,7 @@ function initTimer() {
     autoStartToken++;
     clearInterval(interval);
     running = false;
-    releaseScreen(); stopNoise();
+    releaseScreen(); stopNoise(); clearTimerNotice();
     distractions = 0;
     setFocusState();
     pageState.timerText = null;
@@ -1002,7 +1044,7 @@ function initTimer() {
 
   /* ----- controls ----- */
   document.addEventListener('visibilitychange', () => {
-    if (running && !document.hidden) { tick(); if (running) lockScreen(); }
+    if (running && !document.hidden) { tick(); if (running) { lockScreen(); updateTimerNotice(true); } }
   });
   startBtn.addEventListener('click', start);
   pauseBtn.addEventListener('click', pause);
@@ -1126,10 +1168,10 @@ function initTimer() {
   if (notifyCheck) {
     notifyCheck.checked = !!prefs.notify && 'Notification' in window && Notification.permission === 'granted';
     notifyCheck.addEventListener('change', () => {
-      if (!notifyCheck.checked) { prefs.notify = false; savePrefs(); return; }
+      if (!notifyCheck.checked) { prefs.notify = false; savePrefs(); clearTimerNotice(); return; }
       if (!('Notification' in window)) { notifyCheck.checked = false; say('This browser does not support notifications.'); return; }
       const done = (perm) => {
-        if (perm === 'granted') { prefs.notify = true; savePrefs(); } else { notifyCheck.checked = false; say('Notifications are blocked. You can allow them in your browser settings.'); }
+        if (perm === 'granted') { prefs.notify = true; savePrefs(); if (running) updateTimerNotice(true); } else { notifyCheck.checked = false; say('Notifications are blocked. You can allow them in your browser settings.'); }
       };
       if (Notification.permission === 'granted') done('granted');
       else Notification.requestPermission().then(done).catch(() => done('denied'));
@@ -1154,7 +1196,7 @@ function initTimer() {
     }
     distractions = 0;
     const when = minsAgo < 1 ? 'just now' : minsAgo + ' min ago';
-    running = false; clearInterval(interval);
+    running = false; clearInterval(interval); clearTimerNotice();
     if (mode === 'focus') {
       const n = focusDone();
       if (!wasExt) breakSeconds = (n % 4 === 0 && n > 0) ? 15 * 60 : 5 * 60;
@@ -1209,6 +1251,7 @@ function initTimer() {
   try { const m0 = parseInt(new URLSearchParams(location.search).get('m'), 10); wantsNewLength = m0 >= 1 && m0 <= 180; } catch (e) {}
   if (wantsNewLength) safeRemove(RUN_KEY); else restoreRun();
   ui();
+  if (running) updateTimerNotice(true);
 
   // Arriving from another tool with ?m=10 pre-sets the length.
   try {
@@ -1796,6 +1839,7 @@ function initBrainDump() {
       return;
     }
     lastResult = BD.analyze(input.value, energy);
+    trackSiteEvent('brain_dump_processed',{item_count:lastResult.total});
     render(lastResult);
     results.classList.remove('hidden');
     results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -2136,6 +2180,7 @@ function initNextAction() {
   function showSuggestion() {
     const options = (S[feeling] && S[feeling][area]) || ['Take one small action. Then stop and check how you feel.'];
     suggestion.textContent = options[idx % options.length];
+    trackSiteEvent('next_action_result');
     show(result);
     if (!document.querySelector('.hero-widget') && !result.querySelector('.soft-offer')) result.appendChild(softOffer('Want a simple plan for the whole week?'));
   }

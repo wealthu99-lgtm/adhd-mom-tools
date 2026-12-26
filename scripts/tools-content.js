@@ -91,9 +91,11 @@ function timerApp(kids) {
     <div class="toggles">
       <label><input type="checkbox" id="auto-break"> Auto-start a break after focus</label>
       <label><input type="checkbox" id="sound-enabled" checked> Play a gentle chime when done</label>
-      <label><input type="checkbox" id="tick-sound" checked> Soft ticking sound while counting</label>
+      <label><input type="checkbox" id="tick-sound" checked> Soft analogue tick-tock while counting</label>
       <label><input type="checkbox" id="keep-awake" checked> Keep my screen awake while it runs</label>
-      <label><input type="checkbox" id="notify-done"> Notify me when time’s up (the page has to stay open)</label>
+      <label><input type="checkbox" id="notify-done"> Show a countdown notification when available</label>
+      <p class="timer-help">Best effort: the notification can refresh while the browser lets this page run. Background throttling or closing the browser can pause updates. Your saved end time is recalculated when you return.</p>
+      <p class="timer-help">Bluetooth headphones use the audio output selected on your phone or computer. Start at a low volume; silence is a valid focus choice.</p>
     </div>
   </details>
   <div class="timer-stats">
@@ -289,11 +291,11 @@ const TOOLS = [
       'No account, no ads and no streaks to lose. Your sessions stay on your own device.'
     ],
     faq: [
-      ['What is the best timer length for ADHD?', 'There is no single best length. Many people find 10 to 25 minutes workable, and a shorter timer makes beginning easier. Try 10 minutes first and lengthen it only if that feels easy.'],
+      ['What is the best timer length for ADHD?', 'There is no universal best length. Choose a session that feels approachable today. A short five- or ten-minute start is available, and you can extend the session if you are in a useful flow.'],
       ['Why does a visual timer help with ADHD time blindness?', 'A shrinking ring or pie shows how much time is left at a glance, so you do not have to estimate it in your head. For many people, seeing time pass is easier than sensing it.'],
       ['What is the best visual timer for ADHD?', 'The best one is the one you will actually use. Look for a timer you can see from across the room, with short presets, a gentle alert and no signup. This free timer offers a ring or pie view, brown noise and a keep-going button, and physical sand or disc timers work well when you want a screen-free option.'],
       ['What is the 60-minute dial?', 'It works like disc-style physical visual timers. The face always shows 60 minutes, so a 15-minute task starts as a quarter-sized wedge that shrinks to nothing. Many people find it helps them see how long a task is compared with an hour. Ring and pie show the length you chose as the full face.'],
-      ['Does this timer have brown noise?', 'Yes. Open “More options” to choose brown, pink or white noise and set the volume. The sound plays while the timer runs and stops when it ends.'],
+      ['Which focus sound is best for ADHD?', 'There is no single best sound for everyone. Try silence, brown noise, pink noise, white noise or the optional generated music and notice what feels comfortable. These are optional sound preferences, not ADHD treatment. Open More options to change the sound and volume.'],
       ['What if I am in hyperfocus when the timer ends?', 'Tap “Keep going +5 min” to extend without breaking your flow. You can keep extending, or take the break when you are ready.'],
       ['Does the timer keep going if I close the tab or reload?', 'Yes. Your timer is saved on your own device. When you reopen the page it picks up where it left off, or tells you it finished while you were away, and your sessions are kept.'],
       ['Does the timer keep working if my phone screen locks?', 'The countdown stays accurate because it checks the clock when you come back. Sound and vibration alerts may be delayed until you reopen the page, since some phones pause web pages in the background. The “keep my screen awake” option helps while the timer is running.'],
@@ -576,6 +578,140 @@ ${SHOWCASE}
     ],
     related: ['musts', 'routine', 'block']
   }
+  ,
+  {
+    slug: 'adhd-mom-survival-manual', icon: '📘', tint: 'tint-lav', nav: 'Survival Manual',
+    title: 'ADHD Mom Survival Manual – Practical Strategies for Everyday Life',
+    description: 'A practical 31-page guide for ADHD moms covering routines, time, meals, home tasks, overwhelm and asking for support. A4 and US Letter PDF.',
+    h1: 'The ADHD Mom Survival Manual',
+    lead: 'When the same everyday challenges keep coming back, find a practical strategy to try—not another list telling you to try harder.',
+    body: `
+<h2>Start with the challenge in front of you</h2>
+<p>The Survival Manual is the companion knowledge guide in the ADHD Mom Tools collection. Open the chapter that fits the moment: routines, time estimates, meals, household tasks, transitions, emotional overload or asking other people for specific help.</p>
+<h2>What the manual helps you explore</h2>
+<ul><li><strong>Home systems:</strong> reduce friction around cleaning, decluttering and recurring household tasks.</li><li><strong>Routines and transitions:</strong> make steps visible, start smaller and plan for interruptions.</li><li><strong>Time and task initiation:</strong> estimate a task, break it into a first physical action and use a timer as an optional cue.</li><li><strong>Meals and weekly resets:</strong> create flexible defaults and backup choices for busy days.</li><li><strong>Support and communication:</strong> use practical scripts to ask family members and others for specific help.</li><li><strong>Quick reference:</strong> use the 90-second reset card and personal support-plan pages when you need a starting point.</li></ul>
+<h2>What you receive</h2>
+<ul><li>31-page A4 PDF ebook.</li><li>31-page US Letter PDF ebook.</li></ul>
+<p>This is a digital educational resource. It is not a diagnosis, treatment plan or substitute for individualized professional care.</p>
+<div class="cta-box"><h3>Get the Survival Manual</h3><p>Explore practical strategies and support scripts in a guide you can return to when a familiar challenge comes up.</p><div class="btn-row"><a class="btn btn-primary" href="${LINKS.ebook}" target="_blank" rel="noopener">Get the Manual — $12</a><a class="btn btn-secondary" href="/adhd-planner-for-moms/">See the 30-Day Planner</a></div></div>
+<h2>How it complements the planner</h2>
+<p>The planner is the place to organize and track. The manual helps you think through recurring friction and choose approaches that may fit your circumstances. They are complementary resources, not duplicate editions of the same product.</p>
+<p>Already own the manual? The <a href="/adhd-planner-for-moms/">30-Day ADHD Mom Reset Planner</a> adds reusable daily, weekly and family-planning pages.</p>
+<h2>Try a free tool first</h2>
+<p>Use the <a href="/adhd-brain-dump/">Brain Dump</a> to separate tasks from worries, or the <a href="/what-should-i-do-now/">Next Action Helper</a> to find one small next step.</p>`,
+    faq: [
+      ['What format is the Survival Manual?', 'It is delivered as A4 and US Letter PDF ebooks for digital reading or printing.'],
+      ['How is the manual different from the planner?', 'The manual explains practical approaches and includes examples, scripts and support worksheets. The planner provides reusable pages for daily, weekly and family organization.'],
+      ['Does the manual treat ADHD?', 'No. It is an educational resource and does not diagnose, treat or replace individualized professional care.'],
+      ['Can I buy the manual without the planner?', 'Yes. The manual is a standalone digital product. The planner is optional and complementary.']
+    ],
+    related: ['brain', 'next', 'routine']
+  },
+  {
+    slug: 'adhd-mom-reset-bundle', icon: '🧩', tint: 'tint-green', nav: 'Complete Bundle',
+    title: 'ADHD Mom Reset Bundle – 30-Day Planner + Survival Manual',
+    description: 'Get the ADHD Mom 30-Day Planner and Survival Manual together. Includes printable A4 and US Letter PDFs plus planner PNG pages.',
+    h1: 'The Complete ADHD Mom Reset Bundle',
+    lead: 'One resource helps you organize the day. The other helps you explore strategies for the challenges that keep repeating. Get both together.',
+    body: `
+<h2>Two complementary resources, one practical toolkit</h2>
+<p>The planner and manual have different jobs. The planner gives you reusable pages to organize priorities, routines, meals and family responsibilities. The manual gives you practical explanations, strategies, examples and support scripts to help you adapt those systems to real life.</p>
+<h2>Included: the 30-Day ADHD Mom Reset Planner</h2>
+<ul><li>27-page A4 PDF.</li><li>27-page US Letter PDF.</li><li>54 individual PNG page images across both sizes for handwriting and annotation in compatible apps.</li><li>Guided 30-day roadmap, daily and weekly planning, habit and routine pages, meal planning, family command station, handoffs and low-capacity-day support.</li></ul>
+<h2>Included: the ADHD Mom Survival Manual</h2>
+<ul><li>31-page A4 PDF ebook.</li><li>31-page US Letter PDF ebook.</li><li>Practical guidance on routines, time, meals, household tasks, transitions, overwhelm and asking for support.</li></ul>
+<h2>Bundle price</h2>
+<p>The two standalone products total $29 ($17 planner + $12 manual). The bundle is offered at $24, a $5 saving, subject to the current Gumroad listing price.</p>
+<div class="cta-box"><h3>Get both resources together</h3><p>Keep the planning pages and the practical guide in one download collection.</p><div class="btn-row"><a class="btn btn-primary" href="${LINKS.bundle}" target="_blank" rel="noopener">Get the Complete Bundle — $24</a><a class="btn btn-secondary" href="/adhd-planner-for-moms/">View the Planner</a></div></div>
+<p>Digital downloads only. The PNG pages are image files for handwriting and annotation, not editable design layers or a native GoodNotes template. Personal use only; redistribution and resale are not permitted.</p>`,
+    faq: [
+      ['What is included in the bundle?', 'The bundle includes the 30-Day Planner PDFs in A4 and US Letter, 54 individual planner PNG pages, and the Survival Manual PDFs in A4 and US Letter.'],
+      ['How much do I save?', 'At the listed standalone prices of $17 and $12, the combined total is $29. The $24 bundle saves $5. Check Gumroad for the current checkout price.'],
+      ['Do I need to buy the planner and manual separately?', 'No. The bundle is one combined purchase of both resources.'],
+      ['Are the PNG pages editable?', 'They are high-resolution page images for handwriting and annotation in compatible apps. They are not editable design elements.']
+    ],
+    related: ['musts', 'brain', 'routine']
+  },
+  {
+    slug: 'about-adhd-mom-tools', icon: '🌿', tint: 'tint-green', nav: 'About',
+    title: 'About ADHD Mom Tools – Free Planning and Focus Tools',
+    description: 'Learn what ADHD Mom Tools offers, how its free browser-based tools work, and what the site can and cannot help with.',
+    h1: 'About ADHD Mom Tools',
+    lead: 'A calm collection of free, practical tools for the moments when a long to-do list is the last thing you need.',
+    body: `
+<h2>Why this site exists</h2>
+<p>ADHD Mom Tools brings small planning and focus helpers into one place. When a task feels too large, make the next step visible; when reminders are scattered, give them a place; when time is hard to picture, show it passing.</p>
+<h2>What you can use here</h2>
+<ul><li>A visual focus timer with optional sound choices.</li><li>A Brain Dump Unloader that sorts entries with local, rule-based patterns.</li><li>Today’s 3 Musts for choosing a small set of priorities.</li><li>A Next Action Helper with short suggestions.</li><li>A visual time blocker and a routine builder.</li><li>A visual timer for children.</li><li>Printable resources and practical blog guides.</li></ul>
+<h2>How the tools handle your notes</h2>
+<p>The interactive planning tools process the text you enter in your browser and save drafts or plans in your device's browser storage where the feature uses local storage. The site does not send the contents of those entries to an AI model or an application database. Standard website requests still pass through the hosting and delivery network, and external services such as fonts or Gumroad operate under their own privacy terms.</p>
+<h2>What the site is not</h2>
+<p>ADHD Mom Tools is not a medical provider, diagnostic service or therapy product. The tools and articles are educational organization aids. They cannot determine whether someone has ADHD or recommend individualized treatment.</p>
+<h2>Our approach</h2>
+<p>We favor small actions, flexible routines, clear explanations, privacy-conscious design and tools that remain useful without requiring an account. You can use the free tools without purchasing anything.</p>
+<p>Read our <a href="/editorial-policy/">editorial policy</a> and <a href="/privacy/">privacy information</a> for more detail.</p>`,
+    faq: [
+      ['Are the tools free?', 'The browser-based tools are free to use without an account. Some printable resources and guides are optional paid downloads.'],
+      ['Do I need an ADHD diagnosis?', 'No. The tools are general organization aids and may be useful to people with different routines and attention needs.'],
+      ['Does the website provide medical advice?', 'No. It provides educational and organizational resources, not diagnosis or treatment.']
+    ],
+    related: ['next', 'brain', 'timer']
+  },
+  {
+    slug: 'editorial-policy', icon: '📝', tint: 'tint-sky', nav: 'Editorial Policy',
+    title: 'Editorial Policy – ADHD Mom Tools',
+    description: 'How ADHD Mom Tools creates, checks and updates practical educational content, including its limits around medical and mental-health claims.',
+    h1: 'Editorial Policy',
+    lead: 'Our content should be useful, clear about its limits and honest about what a planning tool can—and cannot—do.',
+    body: `
+<h2>Purpose and scope</h2>
+<p>ADHD Mom Tools publishes practical organization guides, tool instructions and digital planning resources. Content is intended for general education and everyday planning, not individualized healthcare.</p>
+<h2>Sources and claims</h2>
+<p>When an article makes a factual health or clinical claim, it should link to reputable primary or established public-health sources where possible. Personal organization suggestions should be presented as options to try, not as proven treatments or universal solutions.</p>
+<h2>Medical boundaries</h2>
+<p>We do not diagnose ADHD, prescribe medication, recommend changing treatment or claim that a planner, timer, sound or routine treats ADHD. Readers with health concerns should seek advice from a qualified professional who can consider their circumstances.</p>
+<h2>Authorship and review</h2>
+<p>Content published under ADHD Mom Tools is attributed to the ADHD Mom Tools editorial team. This is a brand attribution, not a claim that the team consists of clinicians or that every article has undergone independent medical review. We will identify a qualified reviewer by name and credentials only when such a review has genuinely taken place.</p>
+<h2>Corrections and updates</h2>
+<p>We aim to correct factual errors, clarify outdated instructions and update pages when a product feature or linked resource changes. If you notice a broken link or a factual issue, use the website's available contact route or the public social profile linked to ADHD Mom Tools.</p>
+<h2>Commercial transparency</h2>
+<p>Some pages link to paid digital downloads sold through Gumroad. Product links and prices are presented as commercial offers. A purchase is optional; the free browser tools remain available without purchase.</p>`,
+    faq: [
+      ['Is ADHD Mom Tools medically reviewed?', 'The site does not claim that its content is medically reviewed unless a qualified reviewer is specifically identified on the relevant page.'],
+      ['Are the tools evidence-based ADHD treatment?', 'No. They are practical organization tools, not medical treatments.'],
+      ['How are corrections handled?', 'We aim to correct material factual errors and update instructions when features or external resources change.']
+    ],
+    related: ['brain', 'timer', 'routine']
+  },
+  {
+    slug: 'privacy', icon: '🔒', tint: 'tint-green', nav: 'Privacy',
+    title: 'Privacy Information – ADHD Mom Tools',
+    description: 'Learn how ADHD Mom Tools handles browser-based notes, local storage, hosting requests, fonts and external Gumroad product links.',
+    h1: 'Privacy Information',
+    lead: 'Your planning notes should stay yours. Here is what the browser tools store locally and what happens when you visit external services.',
+    body: `
+<h2>Notes and plans entered into the tools</h2>
+<p>The Brain Dump, routine builder, time blocker and related planning features use browser-side JavaScript. Where a feature saves your work, it uses browser storage on your device. The website's application code does not transmit the contents of those planning entries to an AI model or application database.</p>
+<h2>Browser storage</h2>
+<p>Local storage may keep drafts, timer preferences, timer end times, routines, session summaries and other settings on the device and browser profile where you used the site. Clearing browser data or changing devices can remove or separate this information. Anyone with access to the same browser profile may also be able to see locally saved content.</p>
+<h2>Hosting and network requests</h2>
+<p>Like other websites, requests to load pages, images, scripts and styles pass through the hosting and content-delivery infrastructure. Hosting providers may process standard request information such as IP address, browser type, request time and requested URL for delivery, security and operational purposes. This is different from sending the text you type into a tool.</p>
+<h2>Third-party services</h2>
+<p>The site loads fonts from Google Fonts and links to Gumroad for digital purchases. When you visit those services, their own privacy policies and settings apply. We do not control their data handling.</p>
+<h2>Notifications and audio</h2>
+<p>If you enable browser notifications, your browser asks for permission to show notifications. Focus sounds are generated in the browser using the Web Audio API. Audio may stop when the browser suspends the page.</p>
+<h2>Children and sensitive information</h2>
+<p>Do not enter medical records, passwords, payment details or information you would not want stored in the browser profile. The visual timer for children is a general routine aid and is not a child-monitoring service.</p>
+<h2>Changes</h2>
+<p>This page should be updated if the site adds analytics, accounts, server-side processing or other data collection. The current interactive tools are designed to process planning entries locally.</p>`,
+    faq: [
+      ['Are my Brain Dump entries sent to ChatGPT?', 'No. The current Brain Dump engine uses browser-side rules and does not send your entries to ChatGPT or another language model.'],
+      ['Where are my saved routines stored?', 'In browser storage on the device and browser profile where you created them.'],
+      ['Does Gumroad follow this privacy page?', 'No. Gumroad is an external service with its own privacy policy and checkout processing.']
+    ],
+    related: ['brain', 'timer', 'routine']
+  }
+
 ];
 
 module.exports = { TOOLS, LINKS, PAGES };

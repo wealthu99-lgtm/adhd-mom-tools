@@ -72,8 +72,11 @@ function footerHtml() {
         <li><a href="/blog/">Blog</a></li>
         <li><a href="${LINKS.reset}" target="_blank" rel="noopener">Free 7-Day Reset</a></li>
         <li><a href="/adhd-planner-for-moms/">ADHD Planner for Moms</a></li>
-        <li><a href="${LINKS.ebook}" target="_blank" rel="noopener">Survival Ebook</a></li>
-        <li><a href="${LINKS.bundle}" target="_blank" rel="noopener">Ebook + Planner Bundle</a></li>
+        <li><a href="/adhd-mom-survival-manual/">Survival Manual</a></li>
+        <li><a href="/adhd-mom-reset-bundle/">Complete Bundle</a></li>
+        <li><a href="/about-adhd-mom-tools/">About ADHD Mom Tools</a></li>
+        <li><a href="/editorial-policy/">Editorial Policy</a></li>
+        <li><a href="/privacy/">Privacy</a></li>
       </ul></div>
     </div>
     <p class="footer-note">These tools are for support and organization only. They are not medical advice, diagnosis or treatment. If you are struggling, please talk to a doctor or therapist. In the US you can call or text 988 at any time.</p>
@@ -239,7 +242,7 @@ ${footerHtml()}
 /* ---------- blog ---------- */
 function loadPosts() {
   if (!fs.existsSync(POSTS_DIR)) return [];
-  const files = fs.readdirSync(POSTS_DIR).filter(f => f.endsWith('.md'));
+  const files = fs.readdirSync(POSTS_DIR).filter(f => f.endsWith('.md') && !/ \(\d+\)\.md$/i.test(f));
   const posts = files.map(file => {
     const raw = fs.readFileSync(path.join(POSTS_DIR, file), 'utf8');
     const { data, content } = matter(raw);
@@ -279,8 +282,8 @@ function renderPost(post, template, posts) {
   const ld = [
     {
       '@context': 'https://schema.org', '@type': 'Article', headline: post.title, description: post.description,
-      image: [OG_IMAGE], datePublished: post.date, dateModified: post.date, mainEntityOfPage: url,
-      author: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL },
+      image: [OG_IMAGE], datePublished: post.date, dateModified: post.updated || post.date, mainEntityOfPage: url,
+      author: { '@type': 'Organization', name: 'ADHD Mom Tools Editorial Team', url: SITE_URL + '/about-adhd-mom-tools/' },
       publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL }
     },
     crumbLd([['Home', '/'], ['Blog', '/blog/'], [post.title, '/blog/' + post.slug + '/']])
@@ -411,6 +414,36 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+self.addEventListener('message', (e) => {
+  const data = e.data || {};
+  if (data.type === 'ADHD_TIMER_NOTICE') {
+    e.waitUntil(self.registration.showNotification(data.title || 'Focus timer', {
+      body: data.body || 'Your focus session is running.',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: 'adhd-focus-running',
+      renotify: false,
+      silent: true,
+      requireInteraction: true,
+      timestamp: Date.now(),
+      data: { url: '/adhd-focus-timer/' }
+    }));
+  } else if (data.type === 'ADHD_TIMER_NOTICE_CLEAR') {
+    e.waitUntil(self.registration.getNotifications({ tag: 'adhd-focus-running' }).then(items => items.forEach(n => n.close())));
+  }
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = (e.notification.data && e.notification.data.url) || '/adhd-focus-timer/';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async clients => {
+    for (const client of clients) {
+      if (new URL(client.url).origin !== self.location.origin) continue;
+      try { if (client.navigate) await client.navigate(target); } catch (err) {}
+      return client.focus();
+    }
+    return self.clients.openWindow(target);
+  }));
+});
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
@@ -446,7 +479,7 @@ function main() {
   write('sitemap.xml', buildSitemap(posts));
   write('manifest.webmanifest', buildManifest());
   write('sw.js', buildServiceWorker());
-  console.log('Done: ' + TOOLS.length + ' tools, ' + posts.length + ' posts, home, blog index, 404, sitemap.');
+  console.log('Done: ' + TOOLS.length + ' tools, ' + PAGES.length + ' information/product pages, ' + posts.length + ' canonical posts, home, blog index, 404, sitemap and PWA files.');
 }
 
 main();
