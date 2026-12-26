@@ -1,4 +1,4 @@
-// Content for the six tool pages. The build script (build-blog.js) turns each
+// Content for the seven tool pages. The build script (build-blog.js) turns each
 // entry into its own page with its own URL, title, description and FAQ.
 // Edit the text here to change what Google and visitors see.
 

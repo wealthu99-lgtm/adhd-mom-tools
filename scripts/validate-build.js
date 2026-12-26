@@ -17,7 +17,54 @@ else{
  if(urls.length<TOOLS.length+PAGES.length+unique.length+2)fail('Sitemap URL count is too low');
  if(new Set(urls).size!==urls.length)fail('Duplicate sitemap URLs');
  for(const p of PAGES)if(!urls.includes('https://adhdmomtools.netlify.app/'+p.slug+'/'))fail('Sitemap missing '+p.slug);
+ for(const t of TOOLS)if(!urls.includes('https://adhdmomtools.netlify.app/'+t.slug+'/'))fail('Sitemap missing tool '+t.slug);
+ for(const s of unique)if(!urls.includes('https://adhdmomtools.netlify.app/blog/'+s+'/'))fail('Sitemap missing article '+s);
 }
+
+// Validate generated pages for broken same-site links and referenced assets.
+const htmlFiles=[];
+function walk(dir){
+  for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+    if(entry.name==='node_modules'||entry.name==='.git')continue;
+    const p=require('path').join(dir,entry.name);
+    if(entry.isDirectory())walk(p);
+    else if(entry.isFile()&&entry.name.endsWith('.html'))htmlFiles.push(p.replace(/\\/g,'/'));
+  }
+}
+walk('.');
+const siteOrigin='https://adhdmomtools.netlify.app';
+const htmlCache=new Map();
+for(const file of htmlFiles)htmlCache.set('/'+file.replace(/^\.\//,''),fs.readFileSync(file,'utf8'));
+for(const file of htmlFiles){
+  const html=htmlCache.get('/'+file.replace(/^\.\//,''));
+  const refs=[...html.matchAll(/\b(?:href|src|poster)=["']([^"']+)["']/gi)].map(m=>m[1]);
+  for(const raw of refs){
+    if(!raw||/^(?:#|mailto:|tel:|sms:|javascript:|data:|blob:)/i.test(raw))continue;
+    let url;
+    try{url=new URL(raw.replace(/&amp;/g,'&'),siteOrigin+'/'+file.replace(/^\.\//,''));}
+    catch(e){fail('Invalid URL in '+file+': '+raw);continue;}
+    if(url.origin!==siteOrigin)continue;
+    let pathname;
+    try{pathname=decodeURIComponent(url.pathname);}catch(e){fail('Invalid encoded path in '+file+': '+raw);continue;}
+    let target=pathname;
+    if(target.endsWith('/'))target+='index.html';
+    if(target==='/')target='/index.html';
+    if(!exists('.'+target)){
+      fail('Broken same-site reference in '+file+': '+raw+' -> '+target);
+      continue;
+    }
+    if(url.hash&&/\.html?$/.test(target)){
+      const dest=htmlCache.get(target);
+      if(dest){
+        let id='';
+        try{id=decodeURIComponent(url.hash.slice(1));}catch(e){}
+        const anchorFound=dest.includes('id="'+id+'"')||dest.includes("id='"+id+"'")||dest.includes('name="'+id+'"')||dest.includes("name='"+id+"'");
+        if(id&&!anchorFound)fail('Missing anchor #'+id+' referenced by '+file+': '+raw);
+      }
+    }
+  }
+}
+
 const robots=fs.readFileSync('robots.txt','utf8');
 for(const b of ['Googlebot','Google-Extended','Bingbot','GPTBot','OAI-SearchBot'])if(!robots.includes('User-agent: '+b))fail('robots missing '+b);
 const home=fs.readFileSync('index.html','utf8');
