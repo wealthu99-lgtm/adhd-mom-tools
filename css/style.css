@@ -211,6 +211,16 @@ details.plan-section > summary { cursor: pointer; padding: 0.4rem 0; }
 .plan-priority-edit{margin-top:.65rem}
 .plan-priority-edit summary{cursor:pointer;color:var(--primary);font-weight:700;font-size:.85rem}
 .plan-priority-choices{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
+.plan-progress{background:#fff;border:1px solid var(--line);border-radius:var(--radius-sm);padding:.85rem 1rem;margin:.75rem 0 1rem}
+.plan-progress-text{font-weight:700;font-size:.9rem;margin:0 0 .45rem}
+.plan-progress-track{height:8px;background:#ece8df;border-radius:999px;overflow:hidden}
+.plan-progress-fill{height:100%;width:0;background:linear-gradient(90deg,#5fb29a,var(--primary));border-radius:999px;transition:width .35s ease}
+.plan-progress-win{margin:.6rem 0 0;font-weight:700;color:var(--primary)}
+.plan-task-done{display:flex;align-items:center;gap:.5rem;margin-top:.65rem;font-weight:700;font-size:.9rem;cursor:pointer}
+.plan-task-done input{width:20px;height:20px;accent-color:var(--primary)}
+.plan-task.is-done{opacity:.78;border-left-color:#9ab3a5}
+.plan-task.is-done .plan-task-text{text-decoration:line-through;color:var(--ink-soft)}
+.plan-note-action{margin:.5rem .4rem 0 0}
 .plan-task { background: #faf8f4; border-left: 4px solid var(--primary); border-radius: var(--radius-sm); padding: 0.85rem 1rem; }
 .plan-task-text { font-weight: 700; word-break: break-word; }
 .plan-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }

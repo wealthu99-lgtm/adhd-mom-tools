@@ -28,4 +28,19 @@ assert(low.result.today.some(t => /overdue/i.test(t.text)), 'Low-energy mode mus
 const feelings = BD.analyze('I feel exhausted. I still need to email the teacher about the form today.', 'okay');
 assert(feelings.feelings.indexOf('exhausted') !== -1, 'Feelings should be recognized separately.');
 assert(feelings.today.concat(feelings.week, feelings.later).some(t => /email the teacher/i.test(t.text)), 'Task should still be extracted from a mixed feeling/task entry.');
-console.log('PASS: deadline ordering, clock-time handling, later parking, low-energy caps and mixed feeling/task extraction.');
+const deadlineCases = [
+  ['Call the dentist tomorrow','week'],
+  ['Submit the school form by Friday','week'],
+  ['Buy birthday decorations someday','later']
+];
+for(const [entry,expected] of deadlineCases){
+  const result=collect(entry);
+  assert(result.result[expected].length>0,'Expected '+expected+' bucket for: '+entry);
+}
+const noUrgency = collect('Go for a walk at 5pm');
+assert(noUrgency.all[0].score < 4,'A scheduled personal activity should not be treated as urgent.');
+const safety = BD.analyze('I want to hurt myself','low');
+assert.strictEqual(safety.safety,true,'Safety language must trigger the safety response.');
+const split = BD.splitItems('Call the dentist. Buy milk. Send the school form tomorrow.');
+assert(split.length>=3,'Separate short actions should be split into distinct items.');
+console.log('PASS: deadline ordering, clock-time handling, later parking, low-energy caps, mixed feeling/task extraction, safety trigger and sentence splitting.');

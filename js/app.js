@@ -574,6 +574,7 @@ function initTimer() {
   const breakIdea = document.getElementById('break-idea');
   const notifyCheck = document.getElementById('notify-done');
   const tickCheck = document.getElementById('tick-sound');
+  const tickPreview = document.getElementById('tick-preview');
   const calBtn = mk('button', 'btn btn-ghost btn-sm hidden', '📅 Add end time to calendar');
   calBtn.type = 'button';
   const extrasBox = document.querySelector('.timer-extras');
@@ -853,21 +854,48 @@ function initTimer() {
 
   /* ----- the clock ----- */
   let tickTock=false;
-  function playTick() {
+  function playTick(preview) {
     try {
-      if(!tickCheck||!tickCheck.checked||!audioCtx)return;
+      if(!audioCtx||(!preview&&(!tickCheck||!tickCheck.checked)))return;
       tickTock=!tickTock;
       const t=audioCtx.currentTime;
       const scale=Math.max(0,Math.min(1,Number(volume?volume.value:40)/100));
       if(!scale)return;
-      const length=Math.max(1,Math.floor(audioCtx.sampleRate*0.022));
+      // A short filtered mechanical transient with a soft resonant body.
+      // Alternating pitch gives the quieter "tick / tock" character.
+      const length=Math.max(1,Math.floor(audioCtx.sampleRate*0.034));
       const buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate);
       const data=buffer.getChannelData(0);
-      for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length);
-      const source=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();
-      source.buffer=buffer; filter.type='bandpass'; filter.frequency.setValueAtTime(tickTock?1700:2200,t); filter.Q.value=1.15;
-      gain.gain.setValueAtTime(0.0001,t); gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,0.022*scale),t+0.002); gain.gain.exponentialRampToValueAtTime(0.0001,t+0.022);
-      source.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);source.start(t);source.stop(t+0.024);
+      for(let i=0;i<length;i++){
+        const envelope=Math.exp(-i/(audioCtx.sampleRate*0.007));
+        data[i]=(Math.random()*2-1)*envelope;
+      }
+      const source=audioCtx.createBufferSource();
+      const filter=audioCtx.createBiquadFilter();
+      const gain=audioCtx.createGain();
+      source.buffer=buffer;
+      filter.type='bandpass';
+      filter.frequency.setValueAtTime(tickTock?1250:950,t);
+      filter.Q.value=1.6;
+      gain.gain.setValueAtTime(0.0001,t);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.00015,0.012*scale),t+0.002);
+      gain.gain.exponentialRampToValueAtTime(0.0001,t+0.034);
+      source.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);
+      source.start(t);source.stop(t+0.036);
+
+      const body=audioCtx.createOscillator();
+      const bodyFilter=audioCtx.createBiquadFilter();
+      const bodyGain=audioCtx.createGain();
+      body.type='triangle';
+      body.frequency.setValueAtTime(tickTock?1550:1180,t);
+      body.frequency.exponentialRampToValueAtTime(tickTock?1120:860,t+0.035);
+      bodyFilter.type='lowpass';
+      bodyFilter.frequency.setValueAtTime(2600,t);
+      bodyGain.gain.setValueAtTime(0.0001,t);
+      bodyGain.gain.exponentialRampToValueAtTime(Math.max(0.0001,0.0035*scale),t+0.002);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0001,t+0.038);
+      body.connect(bodyFilter);bodyFilter.connect(bodyGain);bodyGain.connect(audioCtx.destination);
+      body.start(t);body.stop(t+0.04);
     }catch(e){}
   }
 
@@ -1047,6 +1075,13 @@ function initTimer() {
     if (running && !document.hidden) { tick(); if (running) { lockScreen(); updateTimerNotice(true); } }
   });
   startBtn.addEventListener('click', start);
+  if(tickPreview) tickPreview.addEventListener('click',()=>{
+    if(!tickCheck||!tickCheck.checked){say('Turn on analogue tick-tock to preview it.');return;}
+    unlockAudio();
+    if(audioCtx&&audioCtx.resume){
+      audioCtx.resume().then(()=>{playTick(true);setTimeout(()=>playTick(true),500);}).catch(()=>{});
+    }
+  });
   pauseBtn.addEventListener('click', pause);
   resetBtn.addEventListener('click', reset);
   document.addEventListener('keydown', (e) => {
@@ -1524,7 +1559,7 @@ const BD = (function () {
       effort: effort,
       score: priority.score,
       priorityReason: priority.reason,
-      confidence: verbStart ? 'high' : (actionable || domain ? 'medium' : 'low'),
+      confidence: verbStart ? 'high' : (actionable ? 'medium' : 'low'),
       micro: effort === 'tiny' ? null : microFor(s),
       vague: !actionable
     };
@@ -1778,6 +1813,7 @@ function initBrainDump() {
 
   function taskCard(t, showMicro, group) {
     const card = mk('div', 'plan-task');
+    card.classList.toggle('is-done',!!t.done);
     const top = mk('div', 'plan-task-top');
     top.appendChild(mk('span', 'plan-task-text', t.text));
     card.appendChild(top);
@@ -1785,8 +1821,24 @@ function initBrainDump() {
     if (t.domain) tags.appendChild(mk('span', 'tag', t.domain.emoji + ' ' + t.domain.label));
     tags.appendChild(mk('span', 'tag tag-time', t.effort === 'tiny' ? '~5 min' : t.effort === 'big' ? 'big: start small' : '~15 min'));
     if (t.priorityReason) tags.appendChild(mk('span', 'tag tag-reason', t.priorityReason));
-    if (t.confidence) tags.appendChild(mk('span', 'tag tag-confidence', 'Match: ' + t.confidence));
+    if (t.confidence) tags.appendChild(mk('span', 'tag tag-confidence', 'Wording match: ' + t.confidence));
     card.appendChild(tags);
+
+    const doneLabel=mk('label','plan-task-done');
+    const doneBox=document.createElement('input');
+    doneBox.type='checkbox';
+    doneBox.checked=!!t.done;
+    doneBox.setAttribute('aria-label','Mark '+t.text+' as done for now');
+    doneBox.addEventListener('change',()=>{
+      t.done=doneBox.checked;
+      card.classList.toggle('is-done',t.done);
+      updateProgress();
+      if(t.done)trackSiteEvent('brain_dump_task_completed',{domain:t.domain?t.domain.key:'uncategorized'});
+    });
+    doneLabel.appendChild(doneBox);
+    doneLabel.appendChild(document.createTextNode('Done for now'));
+    card.appendChild(doneLabel);
+
     if (showMicro && t.micro) {
       const m = mk('p', 'plan-micro');
       m.appendChild(mk('strong', '', 'First tiny step: '));
@@ -1794,6 +1846,10 @@ function initBrainDump() {
       card.appendChild(m);
     }
     if (showMicro) card.appendChild(mustsButton(t));
+    const noteBtn=mk('button','btn btn-ghost btn-sm plan-note-action','This is a note, not a task');
+    noteBtn.type='button';
+    noteBtn.addEventListener('click',()=>moveToNote(t));
+    card.appendChild(noteBtn);
     card.appendChild(priorityControls(t, group));
     return card;
   }
@@ -1808,14 +1864,52 @@ function initBrainDump() {
     return wrap;
   }
 
+  let progressTextEl=null, progressFillEl=null, progressWinEl=null;
+  function updateProgress() {
+    if(!lastResult||!progressTextEl||!progressFillEl||!progressWinEl)return;
+    const all=[].concat(lastResult.today,lastResult.week,lastResult.later);
+    const done=all.filter(task=>task.done).length;
+    const total=all.length;
+    progressTextEl.textContent=done+' of '+total+' tasks checked off';
+    progressFillEl.style.width=(total?Math.round(done/total*100):0)+'%';
+    progressWinEl.classList.toggle('hidden',!total||done!==total);
+  }
+
+  function moveToNote(task) {
+    if(!lastResult)return;
+    ['today','week','later'].forEach(key=>{lastResult[key]=lastResult[key].filter(item=>item!==task);});
+    lastResult.notes.push({text:task.text});
+    if(lastResult.today.length){
+      const first=lastResult.today[0];
+      lastResult.startHere={task:first,title:first.text,detail:first.micro||'Start with one small step, then decide whether to continue.',minutes:first.effort==='tiny'?5:10};
+    }else if(lastResult.feelings.length){
+      lastResult.startHere={title:'Start with you',detail:FEEL_FIRST_STEP[lastResult.feelings[0]],minutes:0};
+    }else lastResult.startHere=null;
+    render(lastResult);
+  }
+
   function render(r) {
     plan.textContent = '';
+    progressTextEl=null;progressFillEl=null;progressWinEl=null;
 
     if (r.safety) {
       const b = mk('div', 'plan-safety');
       b.appendChild(mk('strong', '', 'I noticed something in what you wrote that sounds really painful.'));
       b.appendChild(mk('p', '', 'You matter, and you do not have to carry it alone. If you might hurt yourself or you feel unsafe, please reach out right now. In the US you can call or text 988. Outside the US, findahelpline.com lists services by country, or you can call your local emergency number. If someone is near you, tell them how you are feeling.'));
       plan.appendChild(b);
+    }
+
+    const taskCount=r.today.length+r.week.length+r.later.length;
+    if(taskCount){
+      const progress=mk('div','plan-progress');
+      progressTextEl=mk('p','plan-progress-text','0 of '+taskCount+' tasks checked off');
+      const track=mk('div','plan-progress-track');
+      progressFillEl=mk('div','plan-progress-fill');
+      track.appendChild(progressFillEl);
+      progressWinEl=mk('p','plan-progress-win hidden','You moved everything on this list forward. That is a real win. 🌿');
+      progress.appendChild(progressTextEl);progress.appendChild(track);progress.appendChild(progressWinEl);
+      plan.appendChild(progress);
+      updateProgress();
     }
 
     if (r.ack.length) {

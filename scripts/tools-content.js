@@ -92,6 +92,7 @@ function timerApp(kids) {
       <label><input type="checkbox" id="auto-break"> Auto-start a break after focus</label>
       <label><input type="checkbox" id="sound-enabled" checked> Play a gentle chime when done</label>
       <label><input type="checkbox" id="tick-sound" checked> Soft analogue tick-tock while counting</label>
+      <button type="button" id="tick-preview" class="btn btn-ghost btn-sm">Preview the tick-tock</button>
       <label><input type="checkbox" id="keep-awake" checked> Keep my screen awake while it runs</label>
       <label><input type="checkbox" id="notify-done"> Show a countdown notification when available</label>
       <p class="timer-help">Best effort: the notification can refresh while the browser lets this page run. Background throttling or closing the browser can pause updates. Your saved end time is recalculated when you return.</p>
