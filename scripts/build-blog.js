@@ -51,7 +51,7 @@ function headerHtml(activeKey) {
     <a href="/" class="logo"><span class="logo-mark" aria-hidden="true">🌿</span><span>${SITE_NAME}</span></a>
     <button class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="main-nav">☰</button>
     <nav id="main-nav" class="main-nav" aria-label="Main">
-      ${links}<a class="nav-link" href="/blog/"${activeKey === 'blog' ? ' aria-current="page"' : ''}>Blog</a>
+      ${links}<a class="nav-link" href="/adhd-planner-for-moms/">Planner</a><a class="nav-link" href="/adhd-mom-survival-manual/">Manual</a><a class="nav-link" href="/blog/"${activeKey === 'blog' ? ' aria-current="page"' : ''}>Blog</a>
     </nav>
   </div>
 </header>`;
@@ -382,7 +382,8 @@ function buildSitemap(posts) {
     { loc: SITE_URL + '/blog/', priority: '0.8' },
     ...posts.map(p => ({ loc: SITE_URL + '/blog/' + p.slug + '/', lastmod: p.date, priority: '0.7' }))
   ];
-  const body = urls.map(u => `  <url>\n    <loc>${u.loc}</loc>\n${u.lastmod ? `    <lastmod>${u.lastmod}</lastmod>\n` : ''}    <priority>${u.priority}</priority>\n  </url>`).join('\n');
+  const uniqueUrls = Array.from(new Map(urls.map(u => [u.loc, u])).values());
+  const body = uniqueUrls.map(u => `  <url>\n    <loc>${u.loc}</loc>\n${u.lastmod ? `    <lastmod>${u.lastmod}</lastmod>\n` : ''}    <priority>${u.priority}</priority>\n  </url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
 }
 
