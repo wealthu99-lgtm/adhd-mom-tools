@@ -36,6 +36,8 @@ const siteOrigin='https://adhdmomtools.netlify.app';
 const htmlCache=new Map();
 for(const file of htmlFiles)htmlCache.set('/'+file.replace(/^\.\//,''),fs.readFileSync(file,'utf8'));
 for(const file of htmlFiles){
+  // The markdown renderer template is intentionally full of unresolved placeholders.
+  if(file.endsWith('/_template.html'))continue;
   const html=htmlCache.get('/'+file.replace(/^\.\//,''));
   const refs=[...html.matchAll(/\b(?:href|src|poster)=["']([^"']+)["']/gi)].map(m=>m[1]);
   for(const raw of refs){
