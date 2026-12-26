@@ -190,6 +190,13 @@ const NEXT_APP = `
   <div id="na-result" class="na-result hidden" aria-live="polite">
     <p class="na-label">Your one tiny next step:</p>
     <p id="na-suggestion" class="na-suggestion"></p>
+    <details class="na-personalize">
+      <summary>Make this specific to the task on your mind</summary>
+      <label for="na-task-context" class="field-label">What exactly are you trying to start?</label>
+      <textarea id="na-task-context" rows="3" maxlength="600" placeholder="Example: reply to the school email, prepare dinner, or book an appointment…"></textarea>
+      <button id="na-personalize-btn" type="button" class="btn btn-secondary btn-sm">Find my first step</button>
+      <p id="na-personalize-status" class="plan-hint" role="status">Your description is analysed in this browser; it is not sent to a server.</p>
+    </details>
     <div class="na-result-actions">
       <button id="na-timer" type="button" class="btn btn-primary">Start a 5-minute timer</button>
       <button id="na-again" type="button" class="btn btn-secondary">Try another idea</button>

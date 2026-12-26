@@ -1483,24 +1483,29 @@ const BD = (function () {
   }
 
   function scoreTask(s, domain, effort) {
-    // Priority follows explicit timing and consequences, not the category alone.
-    // A clock time (e.g. "at 5pm") is a schedule clue, not proof of urgency.
+    // Timing buckets are kept separate from the numeric score so a task due
+    // tomorrow cannot be promoted into "today" just because it is easy.
     let score = 0;
     let reason = 'No deadline detected';
-    if (TIME_NOW.test(s)) { score = 8; reason = 'Urgent or overdue'; }
-    else if (TIME_TODAY.test(s)) { score = 6; reason = 'Due today'; }
-    else if (TIME_TOMORROW.test(s)) { score = 5; reason = 'Due tomorrow'; }
-    else if (TIME_WEEK.test(s)) { score = 3; reason = 'Date or deadline mentioned'; }
-    else if (DAILY.test(s)) { score = 2; reason = 'Recurring daily responsibility'; }
-    else if (TIME_AT.test(s)) { score = 1; reason = 'A time is mentioned, but no deadline is clear'; }
-    if (URGENT_HOME.test(s)) { score += 3; reason = 'Urgent household problem'; }
+    let bucket = 'unscheduled';
+    if (TIME_NOW.test(s)) { score = 8; reason = 'Urgent or overdue'; bucket = 'today'; }
+    else if (TIME_TODAY.test(s)) { score = 6; reason = 'Due today'; bucket = 'today'; }
+    else if (TIME_TOMORROW.test(s)) { score = 5; reason = 'Due tomorrow'; bucket = 'week'; }
+    else if (TIME_WEEK.test(s)) { score = 3; reason = 'Date or deadline mentioned'; bucket = 'week'; }
+    else if (DAILY.test(s)) { score = 2; reason = 'Recurring daily responsibility'; bucket = 'today'; }
+    else if (TIME_AT.test(s)) { score = 1; reason = 'A time is mentioned, but no deadline is clear'; bucket = 'today'; }
+    if (URGENT_HOME.test(s)) { score += 3; reason = 'Urgent household problem'; bucket = 'today'; }
     const timeScore = score;
-    if (TIME_LATER.test(s)) { score -= 3; reason = 'Marked as a later task'; }
-    if (ASPIRE.test(s) && timeScore < 2) { score -= 2; reason = 'A future goal, not an immediate deadline'; }
+    if (TIME_LATER.test(s)) { score -= 3; reason = 'Marked as a later task'; bucket = 'later'; }
+    if (ASPIRE.test(s) && timeScore < 2) {
+      score -= 2;
+      reason = 'A future goal, not an immediate deadline';
+      if (bucket === 'unscheduled') bucket = 'later';
+    }
     if (/(?:^|[^a-z])forgot(?![a-z])/i.test(s)) score += 1;
     if (effort === 'tiny') score += 1;
     if (effort === 'big') score -= 1;
-    return { score: score, reason: reason };
+    return { score: score, reason: reason, bucket: bucket };
   }
 
   function effortOf(s) {
@@ -1559,6 +1564,7 @@ const BD = (function () {
       effort: effort,
       score: priority.score,
       priorityReason: priority.reason,
+      bucket: priority.bucket,
       confidence: verbStart ? 'high' : (actionable ? 'medium' : 'low'),
       micro: effort === 'tiny' ? null : microFor(s),
       vague: !actionable
@@ -1610,7 +1616,9 @@ const BD = (function () {
       }
     });
 
-    // Energy-aware ordering.
+    // Energy-aware ranking happens inside explicit timing buckets.
+    // Unscheduled tasks may fill spare capacity, but tomorrow/later tasks never
+    // get pulled into today merely to make the list look busy.
     const gentle = energy === 'low' || result.feelings.indexOf('overwhelmed') !== -1 || result.feelings.indexOf('exhausted') !== -1 || items.length > 12;
     tasks.forEach(t => {
       t.eff = t.score + (energy === 'low' ? (t.effort === 'tiny' ? 1 : t.effort === 'big' ? -2 : 0) : 0);
@@ -1620,34 +1628,23 @@ const BD = (function () {
     let cap = CAP[energy];
     if (gentle) cap = Math.max(1, cap - 1);
 
-    const urgent = tasks.filter(t => t.eff >= 4);
-    const mid = tasks.filter(t => t.eff >= 2 && t.eff < 4);
-    const low = tasks.filter(t => t.eff < 2);
+    const explicitToday = tasks.filter(t => t.bucket === 'today');
+    const explicitWeek = tasks.filter(t => t.bucket === 'week');
+    const explicitLater = tasks.filter(t => t.bucket === 'later');
+    const unscheduled = tasks.filter(t => t.bucket === 'unscheduled');
 
-    result.today = urgent.slice(0, cap);
-    let overflow = urgent.slice(cap);
-    result.week = overflow.concat(mid);
-    result.later = low;
+    result.today = explicitToday.slice(0, cap);
+    result.week = explicitToday.slice(cap).concat(explicitWeek);
+    result.later = explicitLater;
 
-    // A one-item "Do today" is not much help: top it up with the best of the rest.
     const target = Math.min(cap, 3);
     if (result.today.length < target) {
-      const rest = tasks.filter(t => result.today.indexOf(t) === -1 && t.eff >= 0);
-      result.today = result.today.concat(rest.slice(0, target - result.today.length));
-      result.week = result.week.filter(t => result.today.indexOf(t) === -1);
-      result.later = result.later.filter(t => result.today.indexOf(t) === -1);
+      result.today = result.today.concat(unscheduled.slice(0, target - result.today.length));
     }
+    const unselected = unscheduled.filter(t => result.today.indexOf(t) === -1);
+    result.week = result.week.concat(unselected);
 
-    // Never leave "today" empty when there is something doable.
-    let nothingUrgent = tasks.length > 0 && urgent.length === 0;
-    if (result.today.length === 0 && tasks.length) {
-      nothingUrgent = true;
-      const pool = result.week.length ? result.week : result.later;
-      const pick = pool.slice().sort((a, b) => (a.effort === 'tiny' ? -1 : 0) - (b.effort === 'tiny' ? -1 : 0))[0];
-      result.today = [pick];
-      result.week = result.week.filter(t => t !== pick);
-      result.later = result.later.filter(t => t !== pick);
-    }
+    const nothingUrgent = explicitToday.length === 0;
 
     // Start here.
     if (result.today.length) {
@@ -1679,16 +1676,16 @@ const BD = (function () {
       ack.push('Nice work getting that out of your head. It no longer has to be held in there.');
     }
     if (tasks.length) {
-      if (energy === 'low') {
+      if (energy === 'low' && result.today.length) {
         ack.push('Because your energy is low, this is the smallest honest version of today. Everything else is safe on the list.');
+      } else if (result.today.length === 0 && result.week.length) {
+        ack.push('Nothing is clearly due today. These items are coming up soon, so keep them visible without treating them all as urgent right now.');
       } else if (nothingUrgent) {
         ack.push('Nothing here looks urgent. Pick the smallest thing, or let today be a rest day.');
+      } else if (tasks.length <= result.today.length) {
+        ack.push('That is a small, doable list. Here is what needs you today.');
       } else {
-        if (tasks.length <= result.today.length) {
-          ack.push('That is a small, doable list. Here is what needs you today.');
-        } else {
-          ack.push('Out of ' + tasks.length + ' tasks, only ' + result.today.length + (result.today.length === 1 ? ' needs' : ' need') + ' you today. The rest has a place to wait.');
-        }
+        ack.push('Out of ' + tasks.length + ' tasks, only ' + result.today.length + (result.today.length === 1 ? ' needs' : ' need') + ' you today. The rest has a place to wait.');
       }
     } else {
       ack.push('I mostly found feelings in there, not tasks. That is okay. Start with something kind for you, then come back and add the tasks.');
@@ -2261,11 +2258,15 @@ function initNextAction() {
   const restartBtn = document.getElementById('na-restart');
   const backBtn = document.getElementById('na-back');
   const timerBtn = document.getElementById('na-timer');
+  const contextInput = document.getElementById('na-task-context');
+  const personalizeBtn = document.getElementById('na-personalize-btn');
+  const personalizeStatus = document.getElementById('na-personalize-status');
   if (!step1) return;
 
   let feeling = '';
   let area = '';
   let idx = 0;
+  let suggestedMinutes = 5;
 
   const S = {
     overwhelmed: {
@@ -2313,9 +2314,43 @@ function initNextAction() {
   function showSuggestion() {
     const options = (S[feeling] && S[feeling][area]) || ['Take one small action. Then stop and check how you feel.'];
     suggestion.textContent = options[idx % options.length];
+    suggestedMinutes = 5;
+    if(timerBtn){timerBtn.disabled=false;timerBtn.textContent='Start a 5-minute timer';}
+    if(personalizeStatus)personalizeStatus.textContent='Your description is analysed in this browser; it is not sent to a server.';
     trackSiteEvent('next_action_result');
     show(result);
     if (!document.querySelector('.hero-widget') && !result.querySelector('.soft-offer')) result.appendChild(softOffer('Want a simple plan for the whole week?'));
+  }
+
+  function personalizeSuggestion() {
+    const raw=contextInput?contextInput.value.trim():'';
+    if(!raw){if(personalizeStatus)personalizeStatus.textContent='Add a task first, or keep using the general suggestion above.';return;}
+    const energy=(feeling==='tired'||feeling==='overwhelmed')?'low':'okay';
+    const parsed=BD.analyze(raw,energy);
+    if(parsed.safety){
+      suggestion.textContent='This sounds more important than a task list right now. Your safety comes first. Reach out to someone you trust or local emergency services if you may be in immediate danger.';
+      if(personalizeStatus)personalizeStatus.textContent='I did not turn this into a task. Please seek real-time support.';
+      if(timerBtn){timerBtn.disabled=true;timerBtn.textContent='Focus timer unavailable for this message';}
+      trackSiteEvent('next_action_personalized',{result:'safety_support'});
+      return;
+    }
+    const task=parsed.startHere&&parsed.startHere.task?parsed.startHere.task:(parsed.today[0]||parsed.week[0]||parsed.later[0]);
+    if(task){
+      const firstStep=task.micro||'Write down the first physical action, then spend just five minutes getting started.';
+      suggestion.textContent=task.text+'. First step: '+firstStep;
+      suggestedMinutes=task.effort==='tiny'?5:10;
+      if(timerBtn){timerBtn.disabled=false;timerBtn.textContent='Start a '+suggestedMinutes+'-minute timer';}
+      if(personalizeStatus)personalizeStatus.textContent='Suggested from your wording ('+task.priorityReason.toLowerCase()+'). This is a local rule-based match, not a guaranteed interpretation. Move or change the step if it does not fit.';
+      trackSiteEvent('next_action_personalized',{result:'task_found',domain:task.domain?task.domain.key:'uncategorized'});
+    }else if(parsed.feelingItems.length){
+      suggestion.textContent=parsed.feelingItems[0].reply;
+      if(personalizeStatus)personalizeStatus.textContent='I mostly found a feeling rather than a clear action. You can keep this gentle suggestion or describe one practical task.';
+      trackSiteEvent('next_action_personalized',{result:'feeling_found'});
+    }else{
+      suggestion.textContent='I could not find a clear action in that description. Try starting with: open the relevant app, page or item and write the first physical action.';
+      if(personalizeStatus)personalizeStatus.textContent='The wording was too broad for a confident task match. Add one concrete action, deadline or object.';
+      trackSiteEvent('next_action_personalized',{result:'no_clear_task'});
+    }
   }
 
   step1.querySelectorAll('.na-option').forEach(btn => {
@@ -2325,10 +2360,16 @@ function initNextAction() {
     btn.addEventListener('click', () => { area = btn.dataset.area; idx = 0; showSuggestion(); });
   });
 
+  if (personalizeBtn) personalizeBtn.addEventListener('click',personalizeSuggestion);
   if (backBtn) backBtn.addEventListener('click', () => show(step1));
   if (againBtn) againBtn.addEventListener('click', () => { idx++; showSuggestion(); });
-  if (restartBtn) restartBtn.addEventListener('click', () => { feeling = ''; area = ''; idx = 0; show(step1); });
-  if (timerBtn) timerBtn.addEventListener('click', () => goToTimer(5));
+  if (restartBtn) restartBtn.addEventListener('click', () => {
+    feeling = ''; area = ''; idx = 0; suggestedMinutes=5;
+    if(contextInput)contextInput.value='';
+    if(timerBtn){timerBtn.disabled=false;timerBtn.textContent='Start a 5-minute timer';}
+    show(step1);
+  });
+  if (timerBtn) timerBtn.addEventListener('click', () => goToTimer(suggestedMinutes));
 }
 
 /* ---------- VISUAL TIME BLOCKER ---------- */

@@ -211,6 +211,9 @@ details.plan-section > summary { cursor: pointer; padding: 0.4rem 0; }
 .plan-priority-edit{margin-top:.65rem}
 .plan-priority-edit summary{cursor:pointer;color:var(--primary);font-weight:700;font-size:.85rem}
 .plan-priority-choices{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
+.na-personalize{margin:.75rem 0;padding:.7rem .85rem;background:#fff;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.na-personalize summary{cursor:pointer;font-weight:700;color:var(--primary)}
+.na-personalize textarea{margin:.55rem 0;width:100%;min-height:5rem}
 .plan-progress{background:#fff;border:1px solid var(--line);border-radius:var(--radius-sm);padding:.85rem 1rem;margin:.75rem 0 1rem}
 .plan-progress-text{font-weight:700;font-size:.9rem;margin:0 0 .45rem}
 .plan-progress-track{height:8px;background:#ece8df;border-radius:999px;overflow:hidden}
