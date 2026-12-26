@@ -208,6 +208,9 @@ a { color: var(--primary-dark); }
 .plan-heading { font-family: var(--font-head); font-size: 1.05rem; font-weight: 800; margin: 0; }
 details.plan-section > summary { cursor: pointer; padding: 0.4rem 0; }
 .plan-hint { margin: 0; font-size: 0.88rem; color: var(--ink-soft); }
+.plan-priority-edit{margin-top:.65rem}
+.plan-priority-edit summary{cursor:pointer;color:var(--primary);font-weight:700;font-size:.85rem}
+.plan-priority-choices{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
 .plan-task { background: #faf8f4; border-left: 4px solid var(--primary); border-radius: var(--radius-sm); padding: 0.85rem 1rem; }
 .plan-task-text { font-weight: 700; word-break: break-word; }
 .plan-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }

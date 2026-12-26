@@ -1448,23 +1448,24 @@ const BD = (function () {
   }
 
   function scoreTask(s, domain, effort) {
+    // Priority follows explicit timing and consequences, not the category alone.
+    // A clock time (e.g. "at 5pm") is a schedule clue, not proof of urgency.
     let score = 0;
-    if (TIME_NOW.test(s)) score += 5;
-    else if (TIME_TODAY.test(s) || TIME_AT.test(s)) score += 4;
-    else if (TIME_TOMORROW.test(s)) score += 3;
-    else if (TIME_WEEK.test(s)) score += 2;
-    else if (DAILY.test(s)) score += 3;
-    if (URGENT_HOME.test(s)) score += 3;
+    let reason = 'No deadline detected';
+    if (TIME_NOW.test(s)) { score = 8; reason = 'Urgent or overdue'; }
+    else if (TIME_TODAY.test(s)) { score = 6; reason = 'Due today'; }
+    else if (TIME_TOMORROW.test(s)) { score = 5; reason = 'Due tomorrow'; }
+    else if (TIME_WEEK.test(s)) { score = 3; reason = 'Date or deadline mentioned'; }
+    else if (DAILY.test(s)) { score = 2; reason = 'Recurring daily responsibility'; }
+    else if (TIME_AT.test(s)) { score = 1; reason = 'A time is mentioned, but no deadline is clear'; }
+    if (URGENT_HOME.test(s)) { score += 3; reason = 'Urgent household problem'; }
     const timeScore = score;
-    if (TIME_LATER.test(s)) score -= 3;
-    if (ASPIRE.test(s) && timeScore < 2) score -= 2;
-    if (domain && domain.key === 'health') score += 2;
-    else if (domain && domain.key === 'kids') score += 1;
+    if (TIME_LATER.test(s)) { score -= 3; reason = 'Marked as a later task'; }
+    if (ASPIRE.test(s) && timeScore < 2) { score -= 2; reason = 'A future goal, not an immediate deadline'; }
     if (/(?:^|[^a-z])forgot(?![a-z])/i.test(s)) score += 1;
     if (effort === 'tiny') score += 1;
     if (effort === 'big') score -= 1;
-    if (timeScore >= 2) score = Math.max(score, 2);
-    return score;
+    return { score: score, reason: reason };
   }
 
   function effortOf(s) {
@@ -1515,12 +1516,15 @@ const BD = (function () {
     const text = cleanTask(raw);
     const domain = domainOf(s);
     const effort = effortOf(text);
+    const priority = scoreTask(s, domain, effort);
     return {
       kind: 'task',
       text: text,
       domain: domain,
       effort: effort,
-      score: scoreTask(s, domain, effort),
+      score: priority.score,
+      priorityReason: priority.reason,
+      confidence: verbStart ? 'high' : (actionable || domain ? 'medium' : 'low'),
       micro: effort === 'tiny' ? null : microFor(s),
       vague: !actionable
     };
@@ -1741,7 +1745,38 @@ function initBrainDump() {
   if (draft && !input.value) input.value = draft;
   input.addEventListener('input', debounce(() => safeSet('adhd-dump-draft', input.value), 400));
 
-  function taskCard(t, showMicro) {
+  function movePriority(task, target) {
+    const r = lastResult;
+    if (!r || ['today', 'week', 'later'].indexOf(target) === -1) return;
+    ['today', 'week', 'later'].forEach(key => { r[key] = r[key].filter(item => item !== task); });
+    r[target].push(task);
+    if (r.today.length) {
+      const first = r.today[0];
+      r.startHere = { task: first, title: first.text, detail: first.micro || 'Start with a small first step. You can stop after five minutes.', minutes: first.effort === 'tiny' ? 5 : 10 };
+    } else if (r.feelings.length) {
+      r.startHere = { title: 'Start with you', detail: FEEL_FIRST_STEP[r.feelings[0]], minutes: 0 };
+    } else {
+      r.startHere = null;
+    }
+    render(r);
+  }
+
+  function priorityControls(task, current) {
+    const details = mk('details', 'plan-priority-edit');
+    details.appendChild(mk('summary', '', 'Change priority'));
+    const choices = mk('div', 'plan-priority-choices');
+    [['today', 'Today'], ['week', 'This week'], ['later', 'Later']].forEach(choice => {
+      if (choice[0] === current) return;
+      const button = mk('button', 'btn btn-ghost btn-sm', 'Move to ' + choice[1]);
+      button.type = 'button';
+      button.addEventListener('click', () => movePriority(task, choice[0]));
+      choices.appendChild(button);
+    });
+    details.appendChild(choices);
+    return details;
+  }
+
+  function taskCard(t, showMicro, group) {
     const card = mk('div', 'plan-task');
     const top = mk('div', 'plan-task-top');
     top.appendChild(mk('span', 'plan-task-text', t.text));
@@ -1749,6 +1784,8 @@ function initBrainDump() {
     const tags = mk('div', 'plan-tags');
     if (t.domain) tags.appendChild(mk('span', 'tag', t.domain.emoji + ' ' + t.domain.label));
     tags.appendChild(mk('span', 'tag tag-time', t.effort === 'tiny' ? '~5 min' : t.effort === 'big' ? 'big: start small' : '~15 min'));
+    if (t.priorityReason) tags.appendChild(mk('span', 'tag tag-reason', t.priorityReason));
+    if (t.confidence) tags.appendChild(mk('span', 'tag tag-confidence', 'Match: ' + t.confidence));
     card.appendChild(tags);
     if (showMicro && t.micro) {
       const m = mk('p', 'plan-micro');
@@ -1757,6 +1794,7 @@ function initBrainDump() {
       card.appendChild(m);
     }
     if (showMicro) card.appendChild(mustsButton(t));
+    card.appendChild(priorityControls(t, group));
     return card;
   }
 
@@ -1799,6 +1837,7 @@ function initBrainDump() {
         acts.appendChild(tb);
       }
       if (r.startHere.task) acts.appendChild(mustsButton(r.startHere.task));
+      if (r.startHere.task) s.appendChild(priorityControls(r.startHere.task, 'today'));
       if (acts.children.length) s.appendChild(acts);
       plan.appendChild(s);
     }
@@ -1807,9 +1846,9 @@ function initBrainDump() {
     // "Start here" already shows the first item, so list only the others under it.
     const startIsFirst = r.startHere && r.today.length && r.startHere.title === r.today[0].text;
     const todayRest = startIsFirst ? r.today.slice(1) : r.today;
-    add(section(startIsFirst ? 'Also today' : 'Do today', r.energy === 'low' ? 'Small on purpose. That is enough.' : '', todayRest.map(t => taskCard(t, true))));
-    add(section('This week', 'These can wait. Come back after today’s list.', r.week.map(t => taskCard(t, false)), true));
-    add(section('No rush', 'Safe here. No pressure.', r.later.map(t => taskCard(t, false)), true));
+    add(section(startIsFirst ? 'Also today' : 'Do today', r.energy === 'low' ? 'Small on purpose. That is enough.' : '', todayRest.map(t => taskCard(t, true, 'today'))));
+    add(section('This week', 'These can wait. Come back after today’s list.', r.week.map(t => taskCard(t, false, 'week')), true));
+    add(section('No rush', 'Safe here. No pressure.', r.later.map(t => taskCard(t, false, 'later')), true));
 
     add(section('Feelings, not tasks', 'These are not things to fix on a to-do list.', r.feelingItems.map(f => {
       const c = mk('div', 'plan-feeling');

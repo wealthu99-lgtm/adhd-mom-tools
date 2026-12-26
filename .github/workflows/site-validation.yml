@@ -21,3 +21,4 @@ jobs:
       - run: node --check js/app.js
       - run: node --check scripts/build-blog.js
       - run: node scripts/validate-build.js
+      - run: node scripts/test-brain-engine.js

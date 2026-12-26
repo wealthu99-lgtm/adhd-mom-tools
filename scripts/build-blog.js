@@ -380,7 +380,7 @@ function buildSitemap(posts) {
     ...TOOLS.map(t => ({ loc: SITE_URL + toolUrl(t), priority: '0.9' })),
     ...PAGES.map(pg => ({ loc: SITE_URL + '/' + pg.slug + '/', priority: '0.9' })),
     { loc: SITE_URL + '/blog/', priority: '0.8' },
-    ...posts.map(p => ({ loc: SITE_URL + '/blog/' + p.slug + '/', lastmod: p.date, priority: '0.7' }))
+    ...posts.map(p => ({ loc: SITE_URL + '/blog/' + p.slug + '/', lastmod: p.updated || p.date, priority: '0.7' }))
   ];
   const uniqueUrls = Array.from(new Map(urls.map(u => [u.loc, u])).values());
   const body = uniqueUrls.map(u => `  <url>\n    <loc>${u.loc}</loc>\n${u.lastmod ? `    <lastmod>${u.lastmod}</lastmod>\n` : ''}    <priority>${u.priority}</priority>\n  </url>`).join('\n');
