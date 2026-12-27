@@ -2,6 +2,13 @@
 title: "Too Many Things to Do? How to Pick One When You Freeze"
 slug: "too-many-things-to-do-how-to-pick-one"
 date: "2026-10-21"
+updated: "2026-12-27"
+category: "Planning and productivity"
+keywords: ["too many things to do ADHD", "how to pick one task", "ADHD decision paralysis", "where to start when overwhelmed"]
+related:
+  - "how-to-prioritize-when-everything-feels-urgent-adhd"
+  - "adhd-task-paralysis-why-you-cant-start"
+  - "adhd-brain-dump-how-to-empty-your-head"
 description: "Too many things to do and no idea where to start? Use this 3-step method to pick one task, shrink it and start in under two minutes."
 short_answer: "When you have too many things to do, stop trying to rank them all. Write everything down, circle the one with the nearest real deadline or biggest consequence, shrink it to a two-minute first step, and start that."
 tool_label: "Brain Dump Unloader"
@@ -43,3 +50,41 @@ When every task feels equally heavy, your brain cannot pick, so it does nothing.
 If the freeze happens a lot, our post on [task paralysis](/blog/adhd-task-paralysis-why-you-cant-start/) goes deeper, and the guide to [prioritizing when everything feels urgent](/blog/how-to-prioritize-when-everything-feels-urgent-adhd/) has more ideas.
 
 This post is general information, not medical advice.
+
+## Use a three-lane decision instead of ranking everything
+
+When the list is long, do not compare every task against every other task. Put each one into one of three lanes:
+
+- **Must happen soon:** a fixed deadline, safety issue or consequence that cannot reasonably wait.
+- **Would help today:** useful, but the timing has some flexibility.
+- **Can wait or be dropped:** no meaningful consequence if it moves, or it no longer needs to happen.
+
+Choose from the first lane only when there is a real reason. If it contains ten tasks, check whether some depend on another person, can be delegated or can be broken into separate deadlines. Then pick one action that can begin now.
+
+### Ask what the next person needs
+
+Household tasks often feel urgent because someone is waiting. Ask whether another person is blocked until you act. A form needed for tomorrow's school trip may have a clear deadline. A cupboard you want to reorganize probably does not. This does not make your home less important; it makes the order of action clearer.
+
+### Make the next action physical and small
+
+Replace a broad label with a visible action:
+
+- “Sort the school issue” becomes “open the school message and write down the deadline.”
+- “Do laundry” becomes “put one load in the machine.”
+- “Pay the bill” becomes “open the bill and check the due date.”
+- “Plan meals” becomes “write down two dinners we already know how to make.”
+
+If the action still feels too large, split it again. You are looking for a step that can be started without another planning session.
+
+### Decide when you will return to the other tasks
+
+Choosing one task does not mean forgetting the rest. Put the other items in a trusted list and choose a review time. If a task needs another person, send the message now and mark it as waiting. If a task has no clear deadline, place it in the weekly or later list.
+
+When the same task keeps returning to the top without ever being done, investigate why. It may be too vague, too difficult, emotionally uncomfortable or dependent on something missing. The solution may be help, a smaller step or a decision to remove the task entirely.
+
+For a fuller system, read [how to prioritize when everything feels urgent](/blog/how-to-prioritize-when-everything-feels-urgent-adhd/) and use the [Next Action Helper](/what-should-i-do-now/) for a starting point.
+
+## Sources and further reading
+
+- [CHADD: Time management and to-do lists](https://chadd.org/for-adults/time-management-and-adhd-to-do-lists/) explains external lists and choosing priorities.
+- [CHADD: Executive function skills](https://chadd.org/about-adhd/executive-function-skills/) describes the skills involved in organizing and activating tasks.

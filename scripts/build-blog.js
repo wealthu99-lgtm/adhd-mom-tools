@@ -26,6 +26,19 @@ function esc(str) {
   return String(str === undefined || str === null ? '' : str)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+function escXml(str) {
+  return String(str === undefined || str === null ? '' : str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\"/g, '&quot;').replace(/'/g, '&apos;');
+}
+function countWords(markdown) {
+  const plain = String(markdown || '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`{1,3}[^`]*`{1,3}/g, ' ')
+    .replace(/[#>*_~|]/g, ' ');
+  return (plain.match(/[\p{L}\p{N}’'-]+/gu) || []).length;
+}
 function jsonLd(obj) { return '<script type="application/ld+json">' + JSON.stringify(obj).replace(/</g, '\\u003c') + '</script>'; }
 function formatDate(iso) {
   const d = new Date(iso + 'T00:00:00Z');
@@ -90,13 +103,15 @@ function headBlock(o) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(o.title)}</title>
 <meta name="description" content="${esc(o.description)}">
-<meta name="robots" content="${o.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'}">
+<meta name="robots" content="${o.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'}">
 <meta name="theme-color" content="#3f7d68">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ADHD Tools">
 <link rel="canonical" href="${url}">
+<link rel="alternate" type="application/atom+xml" title="ADHD Mom Tools Blog" href="/feed.xml">
+<meta name="author" content="ADHD Mom Tools Editorial Team">
 <meta property="og:title" content="${esc(o.title)}">
 <meta property="og:description" content="${esc(o.description)}">
 <meta property="og:type" content="${o.ogType || 'website'}">
@@ -275,14 +290,17 @@ function renderPost(post, template, posts) {
   const toolLink = LEGACY[post.tool_link] || post.tool_link;
   const cta = post.tool_label && toolLink
     ? `<div class="blog-cta"><strong>Try it yourself:</strong> our free ${esc(post.tool_label)} is built for exactly this.<br><a class="btn btn-primary" href="${esc(toolLink)}">Open the ${esc(post.tool_label)} →</a></div>` : '';
-  const others = posts.filter(p => p.slug !== post.slug).slice(0, 3);
-  const relatedPosts = others.length ? `<h2>More from the blog</h2><div class="post-list">${others.map(p => postCard(p)).join('')}</div>` : '';
+  const selectedRelated = (post.related || []).map(slug => posts.find(p => p.slug === slug)).filter(Boolean);
+  const others = selectedRelated.length ? selectedRelated : posts.filter(p => p.slug !== post.slug).slice(0, 3);
+  const relatedPosts = others.length ? `<h2>Related reading</h2><div class="post-list">${others.map(p => postCard(p)).join('')}</div>` : '';
   const pin = 'https://www.pinterest.com/pin/create/button/?url=' + encodeURIComponent(url) + '&media=' + encodeURIComponent(OG_IMAGE) + '&description=' + encodeURIComponent(post.title);
 
   const ld = [
     {
       '@context': 'https://schema.org', '@type': 'Article', headline: post.title, description: post.description,
-      image: [OG_IMAGE], datePublished: post.date, dateModified: post.updated || post.date, mainEntityOfPage: url,
+      image: [OG_IMAGE], datePublished: post.date, dateModified: post.updated || post.date,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': url }, articleSection: post.category || 'ADHD and family life',
+      keywords: post.keywords || [], wordCount: countWords(post.body), inLanguage: 'en', isAccessibleForFree: true,
       author: { '@type': 'Organization', name: 'ADHD Mom Tools Editorial Team', url: SITE_URL + '/about-adhd-mom-tools/' },
       publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL }
     },
@@ -298,6 +316,7 @@ function renderPost(post, template, posts) {
     SLUG: post.slug,
     DATE_ISO: post.date,
     DATE_DISPLAY: formatDate(post.date),
+    UPDATED_META: post.updated && post.updated > post.date ? ' · Updated <time datetime="' + esc(post.updated) + '">' + formatDate(post.updated) + '</time>' : '',
     SHORT_ANSWER: esc(post.short_answer),
     TOOL_CTA_BLOCK: cta,
     FAQ_HTML_BLOCK: faqHtml,
@@ -376,17 +395,47 @@ ${footerHtml()}
 
 function buildSitemap(posts) {
   const urls = [
-    { loc: SITE_URL + '/', priority: '1.0' },
-    ...TOOLS.map(t => ({ loc: SITE_URL + toolUrl(t), priority: '0.9' })),
-    ...PAGES.map(pg => ({ loc: SITE_URL + '/' + pg.slug + '/', priority: '0.9' })),
-    { loc: SITE_URL + '/blog/', priority: '0.8' },
-    ...posts.map(p => ({ loc: SITE_URL + '/blog/' + p.slug + '/', lastmod: p.updated || p.date, priority: '0.7' }))
+    { loc: SITE_URL + '/' },
+    ...TOOLS.map(t => ({ loc: SITE_URL + toolUrl(t) })),
+    ...PAGES.map(pg => ({ loc: SITE_URL + '/' + pg.slug + '/' })),
+    { loc: SITE_URL + '/blog/', lastmod: posts[0] ? (posts[0].updated || posts[0].date) : undefined },
+    ...posts.map(p => ({ loc: SITE_URL + '/blog/' + p.slug + '/', lastmod: p.updated || p.date }))
   ];
   const uniqueUrls = Array.from(new Map(urls.map(u => [u.loc, u])).values());
-  const body = uniqueUrls.map(u => `  <url>\n    <loc>${u.loc}</loc>\n${u.lastmod ? `    <lastmod>${u.lastmod}</lastmod>\n` : ''}    <priority>${u.priority}</priority>\n  </url>`).join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
+  const body = uniqueUrls.map(u => '  <url>\n    <loc>' + escXml(u.loc) + '</loc>\n' + (u.lastmod ? '    <lastmod>' + escXml(u.lastmod) + '</lastmod>\n' : '') + '  </url>').join('\n');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + '\n</urlset>\n';
 }
 
+function buildFeed(posts) {
+  const latest = posts.reduce((date, p) => { const value = p.updated || p.date; return value > date ? value : date; }, '2026-01-01');
+  const entries = posts.map(p => {
+    const url = SITE_URL + '/blog/' + p.slug + '/';
+    const published = new Date(p.date + 'T00:00:00Z').toISOString();
+    const updated = new Date((p.updated || p.date) + 'T00:00:00Z').toISOString();
+    return '  <entry>\n    <id>' + escXml(url) + '</id>\n    <title>' + escXml(p.title) + '</title>\n    <link rel="alternate" href="' + escXml(url) + '"/>\n    <published>' + published + '</published>\n    <updated>' + updated + '</updated>\n    <summary type="text">' + escXml(p.short_answer || p.description) + '</summary>\n  </entry>';
+  }).join('\n');
+  return '<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n  <title>' + SITE_NAME + '</title>\n  <id>' + SITE_URL + '/</id>\n  <link rel="self" type="application/atom+xml" href="' + SITE_URL + '/feed.xml"/>\n  <link rel="alternate" href="' + SITE_URL + '/blog/"/>\n  <updated>' + new Date(latest + 'T00:00:00Z').toISOString() + '</updated>\n  <author><name>ADHD Mom Tools Editorial Team</name></author>\n' + entries + '\n</feed>\n';
+}
+
+function buildLlms(posts) {
+  const lines = [
+    '# ADHD Mom Tools', '',
+    '> Free, browser-based organization and time-management tools for ADHD moms and caregivers, plus practical guides about routines, focus, planning and household mental load.',
+    '', '## Main pages',
+    '- [Home](' + SITE_URL + '/): Start with a quick next step and browse the free tools.',
+    '- [Blog](' + SITE_URL + '/blog/): Practical guides and explainers.',
+    '- [About](' + SITE_URL + '/about-adhd-mom-tools/)',
+    '- [Editorial policy](' + SITE_URL + '/editorial-policy/)',
+    '- [Privacy](' + SITE_URL + '/privacy/)', '', '## Free tools'
+  ];
+  TOOLS.forEach(t => lines.push('- [' + t.name + '](' + SITE_URL + toolUrl(t) + '): ' + t.description));
+  lines.push('', '## Products and resources');
+  PAGES.forEach(p => lines.push('- [' + p.nav + '](' + SITE_URL + '/' + p.slug + '/): ' + p.description));
+  lines.push('', '## Articles');
+  posts.forEach(p => lines.push('- [' + p.title + '](' + SITE_URL + '/blog/' + p.slug + '/): ' + p.description));
+  lines.push('', '## Feeds and discovery', '- [XML sitemap](' + SITE_URL + '/sitemap.xml)', '- [Atom feed](' + SITE_URL + '/feed.xml)', '', '## Editorial and safety notes', '- Content is educational and practical, not medical advice or a diagnosis.', '- The free browser tools are intended to support planning and organization; they do not replace professional care.', '- Use the canonical page URLs above when referencing this site.');
+  return lines.join('\n') + '\n';
+}
 
 function buildManifest() {
   const shortcut = (id, name) => { const t = toolById(id); return { name: name, url: toolUrl(t), icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] }; };
@@ -404,8 +453,8 @@ function buildManifest() {
 }
 
 // Offline support. The cache name changes on every deploy, so visitors always get fresh files.
-function buildServiceWorker() {
-  const urls = ['/', '/blog/'].concat(TOOLS.map(toolUrl), PAGES.map(pg => '/' + pg.slug + '/'), ['/css/style.css', '/js/app.js', '/manifest.webmanifest', '/icons/icon-192.png']);
+function buildServiceWorker(posts) {
+  const urls = ['/', '/blog/'].concat(TOOLS.map(toolUrl), PAGES.map(pg => '/' + pg.slug + '/'), posts.map(p => '/blog/' + p.slug + '/'), ['/css/style.css', '/js/app.js', '/manifest.webmanifest', '/icons/icon-192.png']);
   return `// Generated at build time. Do not edit.
 const CACHE = 'adhd-mom-tools-${Date.now()}';
 const PRECACHE = ${JSON.stringify(urls)};
@@ -478,9 +527,11 @@ function main() {
   buildHome(posts);
   build404();
   write('sitemap.xml', buildSitemap(posts));
+  write('feed.xml', buildFeed(posts));
+  write('llms.txt', buildLlms(posts));
   write('manifest.webmanifest', buildManifest());
-  write('sw.js', buildServiceWorker());
-  console.log('Done: ' + TOOLS.length + ' tools, ' + PAGES.length + ' information/product pages, ' + posts.length + ' canonical posts, home, blog index, 404, sitemap and PWA files.');
+  write('sw.js', buildServiceWorker(posts));
+  console.log('Done: ' + TOOLS.length + ' tools, ' + PAGES.length + ' information/product pages, ' + posts.length + ' canonical posts, home, blog index, 404, sitemap, Atom feed, llms.txt and PWA files.');
 }
 
 main();

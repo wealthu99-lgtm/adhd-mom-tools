@@ -1,9 +1,13 @@
-name: Validate ADHD Mom Tools staging build
+name: Validate ADHD Mom Tools build
 
 on:
   push:
     branches:
+      - main
       - staging/coordinated-release-2026-12
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read

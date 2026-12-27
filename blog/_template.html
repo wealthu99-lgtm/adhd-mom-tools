@@ -7,16 +7,16 @@
 {{HEADER}}
 <main id="main" class="blog-wrap">
   <p class="blog-breadcrumb"><a href="/">Home</a> / <a href="/blog/">Blog</a> / {{TITLE}}</p>
-  <p class="blog-meta">By <a href="/about-adhd-mom-tools/">ADHD Mom Tools Editorial Team</a> · Published <time datetime="{{DATE_ISO}}">{{DATE_DISPLAY}}</time></p>
-  <h1>{{TITLE}}</h1>
-
-  <div class="blog-answer"><strong>Short answer:</strong> {{SHORT_ANSWER}}</div>
-
-  {{BODY_HTML}}
-
-  {{TOOL_CTA_BLOCK}}
-
-  {{FAQ_HTML_BLOCK}}
+  <p class="blog-meta">By <a href="/about-adhd-mom-tools/">ADHD Mom Tools Editorial Team</a> · Published <time datetime="{{DATE_ISO}}">{{DATE_DISPLAY}}</time>{{UPDATED_META}}</p>
+  <article class="blog-article" itemscope itemtype="https://schema.org/Article">
+    <h1 itemprop="headline">{{TITLE}}</h1>
+    <div class="blog-answer"><strong>Short answer:</strong> {{SHORT_ANSWER}}</div>
+    <div class="blog-post-content" itemprop="articleBody">
+      {{BODY_HTML}}
+    </div>
+    {{TOOL_CTA_BLOCK}}
+    {{FAQ_HTML_BLOCK}}
+  </article>
 
   <div class="post-share"><a class="btn btn-secondary btn-sm" href="{{PIN_URL}}" target="_blank" rel="noopener">📌 Save to Pinterest</a></div>
 

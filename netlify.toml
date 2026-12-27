@@ -1,5 +1,5 @@
 [build]
-  command = "npm install && npm run build && rm -rf node_modules"
+  command = "npm install && npm run build && node scripts/validate-build.js && rm -rf node_modules"
   publish = "."
 
 [[headers]]

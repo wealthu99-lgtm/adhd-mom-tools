@@ -2,6 +2,13 @@
 title: "Time Blocking for ADHD Moms: A Realistic Example Day"
 slug: "time-blocking-for-adhd-moms-example-day"
 date: "2026-10-18"
+updated: "2026-12-27"
+category: "Time management and focus"
+keywords: ["time blocking for ADHD moms", "ADHD time blocking example", "flexible daily schedule", "ADHD planner schedule"]
+related:
+  - "how-to-choose-an-adhd-planner"
+  - "adhd-morning-routine-for-moms"
+  - "why-adhd-brains-lose-track-of-time"
 description: "A realistic time blocking example for ADHD moms, with broad blocks, buffers and tips for when the plan falls apart. Free planner included."
 short_answer: "Time blocking works best for ADHD when blocks are broad, buffers are built in, and you plan only three to six commitments a day. Place fixed events first, add one or two flexible blocks, and expect to move things around."
 tool_label: "Visual Time Blocker"
@@ -50,3 +57,40 @@ It will. When it does, ask one question: what is the single most important block
 You can drop your own blocks into morning, afternoon and evening with our free [time blocker](/adhd-time-blocker/), and tick them off as you go.
 
 This post is general information, not medical advice.
+
+## A blank template you can copy
+
+Use the same broad structure each day, then add only the fixed commitments that change:
+
+| Part of day | What belongs here | What makes it flexible |
+|---|---|---|
+| Morning launch | Breakfast, getting ready, school or work start | A short list of essentials |
+| First work or home block | One priority task | A clear stopping time |
+| Midday | Food, errands or rest | Space for delays |
+| Afternoon | Pickup, appointments or admin | One optional task at most |
+| Evening | Dinner, family routine and tomorrow's essentials | A minimum version for tired days |
+
+Do not fill every block with a task. A block labelled “buffer” is a real part of the plan. It gives you room for a delayed appointment, a child who needs help or a task that takes longer than expected.
+
+### Estimate time without pretending you can predict everything
+
+For a task you have never timed, make a rough estimate, then record how long it actually takes. After a few attempts, use your own information to plan future blocks. Keep transitions separate: finding keys, packing bags and walking to the car all take time too.
+
+If a task expands, decide whether to stop at the block boundary or move another task. Avoid stacking the missed task on top of an already full schedule. A plan that has no room for change is likely to become a source of pressure.
+
+### Use a restart rule
+
+When the schedule breaks, pause and review only the remaining fixed events. Then choose the next useful block. Do not spend twenty minutes rebuilding every hour. If dinner is fixed and school pickup is fixed, place those first. Then decide which flexible task still matters today and move the rest to another day.
+
+A visual timer can help create a clear start and stopping point. A [routine builder](/adhd-routine-builder/) can hold repeating sequences, while the [time blocker](/adhd-time-blocker/) can help lay out the day.
+
+### Make your plan reflect your actual life
+
+A schedule for a parent working from home will not look like a schedule for a parent with a long commute, shift work or several school pickups. Start with your real commitments, energy patterns and support. If mornings are unpredictable, do not place your most important flexible task in a narrow morning window. Put the task where you have the best chance of protecting the time.
+
+The aim is to give the day a shape and make the next transition easier. It is not to account for every minute.
+
+## Sources and further reading
+
+- [CHADD: Succeeding in the workplace](https://chadd.org/for-adults/succeeding-in-the-workplace/) describes time-management supports and external reminders.
+- [CHADD: Time management and day planners](https://chadd.org/for-adults/time-management-planner/) discusses planning tools for daily responsibilities.
