@@ -79,6 +79,28 @@ function twoTap(btn, armedLabel, action) {
   });
 }
 
+/* Privacy-conscious event bridge: never reads notes, tasks or form values. */
+function trackSiteEvent(name, parameters) {
+  const safe=Object.assign({page_path:location.pathname},parameters||{});
+  try { if(typeof window.gtag==='function') window.gtag('event',name,safe); } catch(e) {}
+  try { window.dataLayer=window.dataLayer||[]; window.dataLayer.push(Object.assign({event:name},safe)); } catch(e) {}
+  try { window.dispatchEvent(new CustomEvent('adhd:analytics',{detail:Object.assign({event:name},safe)})); } catch(e) {}
+}
+function initConversionSignals() {
+  trackSiteEvent('page_view');
+  document.addEventListener('click',event=>{
+    const link=event.target&&event.target.closest?event.target.closest('a[href]'):null;
+    if(!link)return;
+    let target; try{target=new URL(link.href,location.href);}catch(e){return;}
+    if(/gumroad\.com$/i.test(target.hostname)){
+      const product=/aqitk/.test(target.pathname)?'free_reset':/kwordo/.test(target.pathname)?'planner':/kqmfr/.test(target.pathname)?'manual':/uifhhn/.test(target.pathname)?'bundle':'unknown';
+      trackSiteEvent(product==='free_reset'?'free_reset_click':'gumroad_product_click',{product});
+    } else if(target.origin===location.origin&&target.pathname!==location.pathname){
+      trackSiteEvent(target.pathname.indexOf('/blog/')===0?'blog_navigation':'internal_navigation',{destination_path:target.pathname});
+    }
+  },true);
+}
+
 function debounce(fn, ms) {
   let t;
   return function () {
@@ -440,6 +462,7 @@ const LEGACY_HASH = {
 function initNavigation() {
   pageState.original = document.title;
   hideInjectedFrames();
+  initConversionSignals();
 
   const toggle = document.querySelector('.menu-toggle');
   const nav = document.querySelector('.main-nav');
@@ -551,6 +574,7 @@ function initTimer() {
   const breakIdea = document.getElementById('break-idea');
   const notifyCheck = document.getElementById('notify-done');
   const tickCheck = document.getElementById('tick-sound');
+  const tickPreview = document.getElementById('tick-preview');
   const calBtn = mk('button', 'btn btn-ghost btn-sm hidden', '📅 Add end time to calendar');
   calBtn.type = 'button';
   const extrasBox = document.querySelector('.timer-extras');
@@ -829,15 +853,50 @@ function initTimer() {
   }
 
   /* ----- the clock ----- */
-  function playTick() {
+  let tickTock=false;
+  function playTick(preview) {
     try {
-      if (!tickCheck || !tickCheck.checked || !audioCtx) return;
-      const t = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = 'square';
-      o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.03);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-      o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + 0.06);
-    } catch (e) {}
+      if(!audioCtx||(!preview&&(!tickCheck||!tickCheck.checked)))return;
+      tickTock=!tickTock;
+      const t=audioCtx.currentTime;
+      const scale=Math.max(0,Math.min(1,Number(volume?volume.value:40)/100));
+      if(!scale)return;
+      // A short filtered mechanical transient with a soft resonant body.
+      // Alternating pitch gives the quieter "tick / tock" character.
+      const length=Math.max(1,Math.floor(audioCtx.sampleRate*0.034));
+      const buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate);
+      const data=buffer.getChannelData(0);
+      for(let i=0;i<length;i++){
+        const envelope=Math.exp(-i/(audioCtx.sampleRate*0.007));
+        data[i]=(Math.random()*2-1)*envelope;
+      }
+      const source=audioCtx.createBufferSource();
+      const filter=audioCtx.createBiquadFilter();
+      const gain=audioCtx.createGain();
+      source.buffer=buffer;
+      filter.type='bandpass';
+      filter.frequency.setValueAtTime(tickTock?1250:950,t);
+      filter.Q.value=1.6;
+      gain.gain.setValueAtTime(0.0001,t);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.00015,0.012*scale),t+0.002);
+      gain.gain.exponentialRampToValueAtTime(0.0001,t+0.034);
+      source.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);
+      source.start(t);source.stop(t+0.036);
+
+      const body=audioCtx.createOscillator();
+      const bodyFilter=audioCtx.createBiquadFilter();
+      const bodyGain=audioCtx.createGain();
+      body.type='triangle';
+      body.frequency.setValueAtTime(tickTock?1550:1180,t);
+      body.frequency.exponentialRampToValueAtTime(tickTock?1120:860,t+0.035);
+      bodyFilter.type='lowpass';
+      bodyFilter.frequency.setValueAtTime(2600,t);
+      bodyGain.gain.setValueAtTime(0.0001,t);
+      bodyGain.gain.exponentialRampToValueAtTime(Math.max(0.0001,0.0035*scale),t+0.002);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0001,t+0.038);
+      body.connect(bodyFilter);bodyFilter.connect(bodyGain);bodyGain.connect(audioCtx.destination);
+      body.start(t);body.stop(t+0.04);
+    }catch(e){}
   }
 
   let lastSec = -1;
@@ -860,11 +919,21 @@ function initTimer() {
     });
   }
 
+  let lastNoticeUpdate=0;
+  function updateTimerNotice(force) {
+    if(!running||!notifyCheck||!notifyCheck.checked||!('Notification' in window)||Notification.permission!=='granted'||!('serviceWorker' in navigator))return;
+    const now=Date.now(); if(!force&&now-lastNoticeUpdate<15000)return; lastNoticeUpdate=now;
+    const seconds=Math.max(0,Math.ceil((endTime-now)/1000));
+    navigator.serviceWorker.ready.then(reg=>{if(reg.active)reg.active.postMessage({type:'ADHD_TIMER_NOTICE',title:mode==='break'?'Break timer':'Focus timer',body:fmt(seconds)+' remaining · '+(mode==='break'?'Break':'Focus')});}).catch(()=>{});
+  }
+  function clearTimerNotice() {
+    if(!('serviceWorker' in navigator))return;
+    navigator.serviceWorker.ready.then(reg=>{if(reg.active)reg.active.postMessage({type:'ADHD_TIMER_NOTICE_CLEAR'});}).catch(()=>{});
+  }
   function tick() {
-    remaining = Math.max(0, Math.round((endTime - Date.now()) / 1000));
-    if (running && remaining > 0 && remaining !== lastSec) { lastSec = remaining; playTick(); }
-    render();
-    if (remaining <= 0) complete();
+    remaining=Math.max(0,Math.round((endTime-Date.now())/1000));
+    if(running&&remaining>0&&remaining!==lastSec){lastSec=remaining;playTick();}
+    render(); if(remaining>0)updateTimerNotice(false); if(remaining<=0)complete();
   }
 
   function setFocusState() {
@@ -875,7 +944,7 @@ function initTimer() {
   function complete() {
     clearInterval(interval);
     running = false;
-    releaseScreen(); stopNoise(); chime();
+    releaseScreen(); stopNoise(); clearTimerNotice(); chime();
     notifyDone(mode === 'break' ? 'Break is over' : 'Time’s up', mode === 'break' ? 'Ready when you are.' : 'Nice work. Take a breath.');
     const wasExt = ext;
     const mins = Math.max(1, Math.round(totalSeconds / 60));
@@ -925,6 +994,7 @@ function initTimer() {
     if (mode === 'break') breakIdea.textContent = '💡 ' + IDEAS[Math.floor(Math.random() * IDEAS.length)];
     pageState.timerText = null;
     endTime = Date.now() + remaining * 1000;
+    updateTimerNotice(true);
     clearInterval(interval);
     interval = setInterval(tick, 250);
     lockScreen();
@@ -938,7 +1008,7 @@ function initTimer() {
     if (!running) return;
     clearInterval(interval);
     running = false;
-    releaseScreen(); stopNoise();
+    releaseScreen(); stopNoise(); clearTimerNotice();
     pageState.timerText = null;
     refreshTitle();
     startBtn.textContent = 'Resume';
@@ -949,7 +1019,7 @@ function initTimer() {
     autoStartToken++;
     clearInterval(interval);
     running = false;
-    releaseScreen(); stopNoise();
+    releaseScreen(); stopNoise(); clearTimerNotice();
     distractions = 0;
     setFocusState();
     pageState.timerText = null;
@@ -1002,9 +1072,16 @@ function initTimer() {
 
   /* ----- controls ----- */
   document.addEventListener('visibilitychange', () => {
-    if (running && !document.hidden) { tick(); if (running) lockScreen(); }
+    if (running && !document.hidden) { tick(); if (running) { lockScreen(); updateTimerNotice(true); } }
   });
   startBtn.addEventListener('click', start);
+  if(tickPreview) tickPreview.addEventListener('click',()=>{
+    if(!tickCheck||!tickCheck.checked){say('Turn on analogue tick-tock to preview it.');return;}
+    unlockAudio();
+    if(audioCtx&&audioCtx.resume){
+      audioCtx.resume().then(()=>{playTick(true);setTimeout(()=>playTick(true),500);}).catch(()=>{});
+    }
+  });
   pauseBtn.addEventListener('click', pause);
   resetBtn.addEventListener('click', reset);
   document.addEventListener('keydown', (e) => {
@@ -1126,10 +1203,10 @@ function initTimer() {
   if (notifyCheck) {
     notifyCheck.checked = !!prefs.notify && 'Notification' in window && Notification.permission === 'granted';
     notifyCheck.addEventListener('change', () => {
-      if (!notifyCheck.checked) { prefs.notify = false; savePrefs(); return; }
+      if (!notifyCheck.checked) { prefs.notify = false; savePrefs(); clearTimerNotice(); return; }
       if (!('Notification' in window)) { notifyCheck.checked = false; say('This browser does not support notifications.'); return; }
       const done = (perm) => {
-        if (perm === 'granted') { prefs.notify = true; savePrefs(); } else { notifyCheck.checked = false; say('Notifications are blocked. You can allow them in your browser settings.'); }
+        if (perm === 'granted') { prefs.notify = true; savePrefs(); if (running) updateTimerNotice(true); } else { notifyCheck.checked = false; say('Notifications are blocked. You can allow them in your browser settings.'); }
       };
       if (Notification.permission === 'granted') done('granted');
       else Notification.requestPermission().then(done).catch(() => done('denied'));
@@ -1154,7 +1231,7 @@ function initTimer() {
     }
     distractions = 0;
     const when = minsAgo < 1 ? 'just now' : minsAgo + ' min ago';
-    running = false; clearInterval(interval);
+    running = false; clearInterval(interval); clearTimerNotice();
     if (mode === 'focus') {
       const n = focusDone();
       if (!wasExt) breakSeconds = (n % 4 === 0 && n > 0) ? 15 * 60 : 5 * 60;
@@ -1209,6 +1286,7 @@ function initTimer() {
   try { const m0 = parseInt(new URLSearchParams(location.search).get('m'), 10); wantsNewLength = m0 >= 1 && m0 <= 180; } catch (e) {}
   if (wantsNewLength) safeRemove(RUN_KEY); else restoreRun();
   ui();
+  if (running) updateTimerNotice(true);
 
   // Arriving from another tool with ?m=10 pre-sets the length.
   try {
@@ -1405,23 +1483,29 @@ const BD = (function () {
   }
 
   function scoreTask(s, domain, effort) {
+    // Timing buckets are kept separate from the numeric score so a task due
+    // tomorrow cannot be promoted into "today" just because it is easy.
     let score = 0;
-    if (TIME_NOW.test(s)) score += 5;
-    else if (TIME_TODAY.test(s) || TIME_AT.test(s)) score += 4;
-    else if (TIME_TOMORROW.test(s)) score += 3;
-    else if (TIME_WEEK.test(s)) score += 2;
-    else if (DAILY.test(s)) score += 3;
-    if (URGENT_HOME.test(s)) score += 3;
+    let reason = 'No deadline detected';
+    let bucket = 'unscheduled';
+    if (TIME_NOW.test(s)) { score = 8; reason = 'Urgent or overdue'; bucket = 'today'; }
+    else if (TIME_TODAY.test(s)) { score = 6; reason = 'Due today'; bucket = 'today'; }
+    else if (TIME_TOMORROW.test(s)) { score = 5; reason = 'Due tomorrow'; bucket = 'week'; }
+    else if (TIME_WEEK.test(s)) { score = 3; reason = 'Date or deadline mentioned'; bucket = 'week'; }
+    else if (DAILY.test(s)) { score = 2; reason = 'Recurring daily responsibility'; bucket = 'today'; }
+    else if (TIME_AT.test(s)) { score = 1; reason = 'A time is mentioned, but no deadline is clear'; bucket = 'today'; }
+    if (URGENT_HOME.test(s)) { score += 3; reason = 'Urgent household problem'; bucket = 'today'; }
     const timeScore = score;
-    if (TIME_LATER.test(s)) score -= 3;
-    if (ASPIRE.test(s) && timeScore < 2) score -= 2;
-    if (domain && domain.key === 'health') score += 2;
-    else if (domain && domain.key === 'kids') score += 1;
+    if (TIME_LATER.test(s)) { score -= 3; reason = 'Marked as a later task'; bucket = 'later'; }
+    if (ASPIRE.test(s) && timeScore < 2) {
+      score -= 2;
+      reason = 'A future goal, not an immediate deadline';
+      if (bucket === 'unscheduled') bucket = 'later';
+    }
     if (/(?:^|[^a-z])forgot(?![a-z])/i.test(s)) score += 1;
     if (effort === 'tiny') score += 1;
     if (effort === 'big') score -= 1;
-    if (timeScore >= 2) score = Math.max(score, 2);
-    return score;
+    return { score: score, reason: reason, bucket: bucket };
   }
 
   function effortOf(s) {
@@ -1472,12 +1556,16 @@ const BD = (function () {
     const text = cleanTask(raw);
     const domain = domainOf(s);
     const effort = effortOf(text);
+    const priority = scoreTask(s, domain, effort);
     return {
       kind: 'task',
       text: text,
       domain: domain,
       effort: effort,
-      score: scoreTask(s, domain, effort),
+      score: priority.score,
+      priorityReason: priority.reason,
+      bucket: priority.bucket,
+      confidence: verbStart ? 'high' : (actionable ? 'medium' : 'low'),
       micro: effort === 'tiny' ? null : microFor(s),
       vague: !actionable
     };
@@ -1528,7 +1616,9 @@ const BD = (function () {
       }
     });
 
-    // Energy-aware ordering.
+    // Energy-aware ranking happens inside explicit timing buckets.
+    // Unscheduled tasks may fill spare capacity, but tomorrow/later tasks never
+    // get pulled into today merely to make the list look busy.
     const gentle = energy === 'low' || result.feelings.indexOf('overwhelmed') !== -1 || result.feelings.indexOf('exhausted') !== -1 || items.length > 12;
     tasks.forEach(t => {
       t.eff = t.score + (energy === 'low' ? (t.effort === 'tiny' ? 1 : t.effort === 'big' ? -2 : 0) : 0);
@@ -1538,34 +1628,23 @@ const BD = (function () {
     let cap = CAP[energy];
     if (gentle) cap = Math.max(1, cap - 1);
 
-    const urgent = tasks.filter(t => t.eff >= 4);
-    const mid = tasks.filter(t => t.eff >= 2 && t.eff < 4);
-    const low = tasks.filter(t => t.eff < 2);
+    const explicitToday = tasks.filter(t => t.bucket === 'today');
+    const explicitWeek = tasks.filter(t => t.bucket === 'week');
+    const explicitLater = tasks.filter(t => t.bucket === 'later');
+    const unscheduled = tasks.filter(t => t.bucket === 'unscheduled');
 
-    result.today = urgent.slice(0, cap);
-    let overflow = urgent.slice(cap);
-    result.week = overflow.concat(mid);
-    result.later = low;
+    result.today = explicitToday.slice(0, cap);
+    result.week = explicitToday.slice(cap).concat(explicitWeek);
+    result.later = explicitLater;
 
-    // A one-item "Do today" is not much help: top it up with the best of the rest.
     const target = Math.min(cap, 3);
     if (result.today.length < target) {
-      const rest = tasks.filter(t => result.today.indexOf(t) === -1 && t.eff >= 0);
-      result.today = result.today.concat(rest.slice(0, target - result.today.length));
-      result.week = result.week.filter(t => result.today.indexOf(t) === -1);
-      result.later = result.later.filter(t => result.today.indexOf(t) === -1);
+      result.today = result.today.concat(unscheduled.slice(0, target - result.today.length));
     }
+    const unselected = unscheduled.filter(t => result.today.indexOf(t) === -1);
+    result.week = result.week.concat(unselected);
 
-    // Never leave "today" empty when there is something doable.
-    let nothingUrgent = tasks.length > 0 && urgent.length === 0;
-    if (result.today.length === 0 && tasks.length) {
-      nothingUrgent = true;
-      const pool = result.week.length ? result.week : result.later;
-      const pick = pool.slice().sort((a, b) => (a.effort === 'tiny' ? -1 : 0) - (b.effort === 'tiny' ? -1 : 0))[0];
-      result.today = [pick];
-      result.week = result.week.filter(t => t !== pick);
-      result.later = result.later.filter(t => t !== pick);
-    }
+    const nothingUrgent = explicitToday.length === 0;
 
     // Start here.
     if (result.today.length) {
@@ -1597,16 +1676,16 @@ const BD = (function () {
       ack.push('Nice work getting that out of your head. It no longer has to be held in there.');
     }
     if (tasks.length) {
-      if (energy === 'low') {
+      if (energy === 'low' && result.today.length) {
         ack.push('Because your energy is low, this is the smallest honest version of today. Everything else is safe on the list.');
+      } else if (result.today.length === 0 && result.week.length) {
+        ack.push('Nothing is clearly due today. These items are coming up soon, so keep them visible without treating them all as urgent right now.');
       } else if (nothingUrgent) {
         ack.push('Nothing here looks urgent. Pick the smallest thing, or let today be a rest day.');
+      } else if (tasks.length <= result.today.length) {
+        ack.push('That is a small, doable list. Here is what needs you today.');
       } else {
-        if (tasks.length <= result.today.length) {
-          ack.push('That is a small, doable list. Here is what needs you today.');
-        } else {
-          ack.push('Out of ' + tasks.length + ' tasks, only ' + result.today.length + (result.today.length === 1 ? ' needs' : ' need') + ' you today. The rest has a place to wait.');
-        }
+        ack.push('Out of ' + tasks.length + ' tasks, only ' + result.today.length + (result.today.length === 1 ? ' needs' : ' need') + ' you today. The rest has a place to wait.');
       }
     } else {
       ack.push('I mostly found feelings in there, not tasks. That is okay. Start with something kind for you, then come back and add the tasks.');
@@ -1698,15 +1777,65 @@ function initBrainDump() {
   if (draft && !input.value) input.value = draft;
   input.addEventListener('input', debounce(() => safeSet('adhd-dump-draft', input.value), 400));
 
-  function taskCard(t, showMicro) {
+  function movePriority(task, target) {
+    const r = lastResult;
+    if (!r || ['today', 'week', 'later'].indexOf(target) === -1) return;
+    ['today', 'week', 'later'].forEach(key => { r[key] = r[key].filter(item => item !== task); });
+    r[target].push(task);
+    if (r.today.length) {
+      const first = r.today[0];
+      r.startHere = { task: first, title: first.text, detail: first.micro || 'Start with a small first step. You can stop after five minutes.', minutes: first.effort === 'tiny' ? 5 : 10 };
+    } else if (r.feelings.length) {
+      r.startHere = { title: 'Start with you', detail: FEEL_FIRST_STEP[r.feelings[0]], minutes: 0 };
+    } else {
+      r.startHere = null;
+    }
+    render(r);
+  }
+
+  function priorityControls(task, current) {
+    const details = mk('details', 'plan-priority-edit');
+    details.appendChild(mk('summary', '', 'Change priority'));
+    const choices = mk('div', 'plan-priority-choices');
+    [['today', 'Today'], ['week', 'This week'], ['later', 'Later']].forEach(choice => {
+      if (choice[0] === current) return;
+      const button = mk('button', 'btn btn-ghost btn-sm', 'Move to ' + choice[1]);
+      button.type = 'button';
+      button.addEventListener('click', () => movePriority(task, choice[0]));
+      choices.appendChild(button);
+    });
+    details.appendChild(choices);
+    return details;
+  }
+
+  function taskCard(t, showMicro, group) {
     const card = mk('div', 'plan-task');
+    card.classList.toggle('is-done',!!t.done);
     const top = mk('div', 'plan-task-top');
     top.appendChild(mk('span', 'plan-task-text', t.text));
     card.appendChild(top);
     const tags = mk('div', 'plan-tags');
     if (t.domain) tags.appendChild(mk('span', 'tag', t.domain.emoji + ' ' + t.domain.label));
     tags.appendChild(mk('span', 'tag tag-time', t.effort === 'tiny' ? '~5 min' : t.effort === 'big' ? 'big: start small' : '~15 min'));
+    if (t.priorityReason) tags.appendChild(mk('span', 'tag tag-reason', t.priorityReason));
+    if (t.confidence) tags.appendChild(mk('span', 'tag tag-confidence', 'Wording match: ' + t.confidence));
     card.appendChild(tags);
+
+    const doneLabel=mk('label','plan-task-done');
+    const doneBox=document.createElement('input');
+    doneBox.type='checkbox';
+    doneBox.checked=!!t.done;
+    doneBox.setAttribute('aria-label','Mark '+t.text+' as done for now');
+    doneBox.addEventListener('change',()=>{
+      t.done=doneBox.checked;
+      card.classList.toggle('is-done',t.done);
+      updateProgress();
+      if(t.done)trackSiteEvent('brain_dump_task_completed',{domain:t.domain?t.domain.key:'uncategorized'});
+    });
+    doneLabel.appendChild(doneBox);
+    doneLabel.appendChild(document.createTextNode('Done for now'));
+    card.appendChild(doneLabel);
+
     if (showMicro && t.micro) {
       const m = mk('p', 'plan-micro');
       m.appendChild(mk('strong', '', 'First tiny step: '));
@@ -1714,6 +1843,11 @@ function initBrainDump() {
       card.appendChild(m);
     }
     if (showMicro) card.appendChild(mustsButton(t));
+    const noteBtn=mk('button','btn btn-ghost btn-sm plan-note-action','This is a note, not a task');
+    noteBtn.type='button';
+    noteBtn.addEventListener('click',()=>moveToNote(t));
+    card.appendChild(noteBtn);
+    card.appendChild(priorityControls(t, group));
     return card;
   }
 
@@ -1727,14 +1861,52 @@ function initBrainDump() {
     return wrap;
   }
 
+  let progressTextEl=null, progressFillEl=null, progressWinEl=null;
+  function updateProgress() {
+    if(!lastResult||!progressTextEl||!progressFillEl||!progressWinEl)return;
+    const all=[].concat(lastResult.today,lastResult.week,lastResult.later);
+    const done=all.filter(task=>task.done).length;
+    const total=all.length;
+    progressTextEl.textContent=done+' of '+total+' tasks checked off';
+    progressFillEl.style.width=(total?Math.round(done/total*100):0)+'%';
+    progressWinEl.classList.toggle('hidden',!total||done!==total);
+  }
+
+  function moveToNote(task) {
+    if(!lastResult)return;
+    ['today','week','later'].forEach(key=>{lastResult[key]=lastResult[key].filter(item=>item!==task);});
+    lastResult.notes.push({text:task.text});
+    if(lastResult.today.length){
+      const first=lastResult.today[0];
+      lastResult.startHere={task:first,title:first.text,detail:first.micro||'Start with one small step, then decide whether to continue.',minutes:first.effort==='tiny'?5:10};
+    }else if(lastResult.feelings.length){
+      lastResult.startHere={title:'Start with you',detail:FEEL_FIRST_STEP[lastResult.feelings[0]],minutes:0};
+    }else lastResult.startHere=null;
+    render(lastResult);
+  }
+
   function render(r) {
     plan.textContent = '';
+    progressTextEl=null;progressFillEl=null;progressWinEl=null;
 
     if (r.safety) {
       const b = mk('div', 'plan-safety');
       b.appendChild(mk('strong', '', 'I noticed something in what you wrote that sounds really painful.'));
       b.appendChild(mk('p', '', 'You matter, and you do not have to carry it alone. If you might hurt yourself or you feel unsafe, please reach out right now. In the US you can call or text 988. Outside the US, findahelpline.com lists services by country, or you can call your local emergency number. If someone is near you, tell them how you are feeling.'));
       plan.appendChild(b);
+    }
+
+    const taskCount=r.today.length+r.week.length+r.later.length;
+    if(taskCount){
+      const progress=mk('div','plan-progress');
+      progressTextEl=mk('p','plan-progress-text','0 of '+taskCount+' tasks checked off');
+      const track=mk('div','plan-progress-track');
+      progressFillEl=mk('div','plan-progress-fill');
+      track.appendChild(progressFillEl);
+      progressWinEl=mk('p','plan-progress-win hidden','You moved everything on this list forward. That is a real win. 🌿');
+      progress.appendChild(progressTextEl);progress.appendChild(track);progress.appendChild(progressWinEl);
+      plan.appendChild(progress);
+      updateProgress();
     }
 
     if (r.ack.length) {
@@ -1756,6 +1928,7 @@ function initBrainDump() {
         acts.appendChild(tb);
       }
       if (r.startHere.task) acts.appendChild(mustsButton(r.startHere.task));
+      if (r.startHere.task) s.appendChild(priorityControls(r.startHere.task, 'today'));
       if (acts.children.length) s.appendChild(acts);
       plan.appendChild(s);
     }
@@ -1764,9 +1937,9 @@ function initBrainDump() {
     // "Start here" already shows the first item, so list only the others under it.
     const startIsFirst = r.startHere && r.today.length && r.startHere.title === r.today[0].text;
     const todayRest = startIsFirst ? r.today.slice(1) : r.today;
-    add(section(startIsFirst ? 'Also today' : 'Do today', r.energy === 'low' ? 'Small on purpose. That is enough.' : '', todayRest.map(t => taskCard(t, true))));
-    add(section('This week', 'These can wait. Come back after today’s list.', r.week.map(t => taskCard(t, false)), true));
-    add(section('No rush', 'Safe here. No pressure.', r.later.map(t => taskCard(t, false)), true));
+    add(section(startIsFirst ? 'Also today' : 'Do today', r.energy === 'low' ? 'Small on purpose. That is enough.' : '', todayRest.map(t => taskCard(t, true, 'today'))));
+    add(section('This week', 'These can wait. Come back after today’s list.', r.week.map(t => taskCard(t, false, 'week')), true));
+    add(section('No rush', 'Safe here. No pressure.', r.later.map(t => taskCard(t, false, 'later')), true));
 
     add(section('Feelings, not tasks', 'These are not things to fix on a to-do list.', r.feelingItems.map(f => {
       const c = mk('div', 'plan-feeling');
@@ -1796,6 +1969,7 @@ function initBrainDump() {
       return;
     }
     lastResult = BD.analyze(input.value, energy);
+    trackSiteEvent('brain_dump_processed',{item_count:lastResult.total});
     render(lastResult);
     results.classList.remove('hidden');
     results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -2084,11 +2258,15 @@ function initNextAction() {
   const restartBtn = document.getElementById('na-restart');
   const backBtn = document.getElementById('na-back');
   const timerBtn = document.getElementById('na-timer');
+  const contextInput = document.getElementById('na-task-context');
+  const personalizeBtn = document.getElementById('na-personalize-btn');
+  const personalizeStatus = document.getElementById('na-personalize-status');
   if (!step1) return;
 
   let feeling = '';
   let area = '';
   let idx = 0;
+  let suggestedMinutes = 5;
 
   const S = {
     overwhelmed: {
@@ -2136,8 +2314,43 @@ function initNextAction() {
   function showSuggestion() {
     const options = (S[feeling] && S[feeling][area]) || ['Take one small action. Then stop and check how you feel.'];
     suggestion.textContent = options[idx % options.length];
+    suggestedMinutes = 5;
+    if(timerBtn){timerBtn.disabled=false;timerBtn.textContent='Start a 5-minute timer';}
+    if(personalizeStatus)personalizeStatus.textContent='Your description is analysed in this browser; it is not sent to a server.';
+    trackSiteEvent('next_action_result');
     show(result);
     if (!document.querySelector('.hero-widget') && !result.querySelector('.soft-offer')) result.appendChild(softOffer('Want a simple plan for the whole week?'));
+  }
+
+  function personalizeSuggestion() {
+    const raw=contextInput?contextInput.value.trim():'';
+    if(!raw){if(personalizeStatus)personalizeStatus.textContent='Add a task first, or keep using the general suggestion above.';return;}
+    const energy=(feeling==='tired'||feeling==='overwhelmed')?'low':'okay';
+    const parsed=BD.analyze(raw,energy);
+    if(parsed.safety){
+      suggestion.textContent='This sounds more important than a task list right now. Your safety comes first. Reach out to someone you trust or local emergency services if you may be in immediate danger.';
+      if(personalizeStatus)personalizeStatus.textContent='I did not turn this into a task. Please seek real-time support.';
+      if(timerBtn){timerBtn.disabled=true;timerBtn.textContent='Focus timer unavailable for this message';}
+      trackSiteEvent('next_action_personalized',{result:'safety_support'});
+      return;
+    }
+    const task=parsed.startHere&&parsed.startHere.task?parsed.startHere.task:(parsed.today[0]||parsed.week[0]||parsed.later[0]);
+    if(task){
+      const firstStep=task.micro||'Write down the first physical action, then spend just five minutes getting started.';
+      suggestion.textContent=task.text+'. First step: '+firstStep;
+      suggestedMinutes=task.effort==='tiny'?5:10;
+      if(timerBtn){timerBtn.disabled=false;timerBtn.textContent='Start a '+suggestedMinutes+'-minute timer';}
+      if(personalizeStatus)personalizeStatus.textContent='Suggested from your wording ('+task.priorityReason.toLowerCase()+'). This is a local rule-based match, not a guaranteed interpretation. Move or change the step if it does not fit.';
+      trackSiteEvent('next_action_personalized',{result:'task_found',domain:task.domain?task.domain.key:'uncategorized'});
+    }else if(parsed.feelingItems.length){
+      suggestion.textContent=parsed.feelingItems[0].reply;
+      if(personalizeStatus)personalizeStatus.textContent='I mostly found a feeling rather than a clear action. You can keep this gentle suggestion or describe one practical task.';
+      trackSiteEvent('next_action_personalized',{result:'feeling_found'});
+    }else{
+      suggestion.textContent='I could not find a clear action in that description. Try starting with: open the relevant app, page or item and write the first physical action.';
+      if(personalizeStatus)personalizeStatus.textContent='The wording was too broad for a confident task match. Add one concrete action, deadline or object.';
+      trackSiteEvent('next_action_personalized',{result:'no_clear_task'});
+    }
   }
 
   step1.querySelectorAll('.na-option').forEach(btn => {
@@ -2147,10 +2360,16 @@ function initNextAction() {
     btn.addEventListener('click', () => { area = btn.dataset.area; idx = 0; showSuggestion(); });
   });
 
+  if (personalizeBtn) personalizeBtn.addEventListener('click',personalizeSuggestion);
   if (backBtn) backBtn.addEventListener('click', () => show(step1));
   if (againBtn) againBtn.addEventListener('click', () => { idx++; showSuggestion(); });
-  if (restartBtn) restartBtn.addEventListener('click', () => { feeling = ''; area = ''; idx = 0; show(step1); });
-  if (timerBtn) timerBtn.addEventListener('click', () => goToTimer(5));
+  if (restartBtn) restartBtn.addEventListener('click', () => {
+    feeling = ''; area = ''; idx = 0; suggestedMinutes=5;
+    if(contextInput)contextInput.value='';
+    if(timerBtn){timerBtn.disabled=false;timerBtn.textContent='Start a 5-minute timer';}
+    show(step1);
+  });
+  if (timerBtn) timerBtn.addEventListener('click', () => goToTimer(suggestedMinutes));
 }
 
 /* ---------- VISUAL TIME BLOCKER ---------- */

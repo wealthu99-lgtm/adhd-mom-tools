@@ -208,6 +208,22 @@ a { color: var(--primary-dark); }
 .plan-heading { font-family: var(--font-head); font-size: 1.05rem; font-weight: 800; margin: 0; }
 details.plan-section > summary { cursor: pointer; padding: 0.4rem 0; }
 .plan-hint { margin: 0; font-size: 0.88rem; color: var(--ink-soft); }
+.plan-priority-edit{margin-top:.65rem}
+.plan-priority-edit summary{cursor:pointer;color:var(--primary);font-weight:700;font-size:.85rem}
+.plan-priority-choices{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
+.na-personalize{margin:.75rem 0;padding:.7rem .85rem;background:#fff;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.na-personalize summary{cursor:pointer;font-weight:700;color:var(--primary)}
+.na-personalize textarea{margin:.55rem 0;width:100%;min-height:5rem}
+.plan-progress{background:#fff;border:1px solid var(--line);border-radius:var(--radius-sm);padding:.85rem 1rem;margin:.75rem 0 1rem}
+.plan-progress-text{font-weight:700;font-size:.9rem;margin:0 0 .45rem}
+.plan-progress-track{height:8px;background:#ece8df;border-radius:999px;overflow:hidden}
+.plan-progress-fill{height:100%;width:0;background:linear-gradient(90deg,#5fb29a,var(--primary));border-radius:999px;transition:width .35s ease}
+.plan-progress-win{margin:.6rem 0 0;font-weight:700;color:var(--primary)}
+.plan-task-done{display:flex;align-items:center;gap:.5rem;margin-top:.65rem;font-weight:700;font-size:.9rem;cursor:pointer}
+.plan-task-done input{width:20px;height:20px;accent-color:var(--primary)}
+.plan-task.is-done{opacity:.78;border-left-color:#9ab3a5}
+.plan-task.is-done .plan-task-text{text-decoration:line-through;color:var(--ink-soft)}
+.plan-note-action{margin:.5rem .4rem 0 0}
 .plan-task { background: #faf8f4; border-left: 4px solid var(--primary); border-radius: var(--radius-sm); padding: 0.85rem 1rem; }
 .plan-task-text { font-weight: 700; word-break: break-word; }
 .plan-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
@@ -452,3 +468,24 @@ a.btn-primary[href*="gumroad"], .reset-banner .btn-primary, .sticky-offer .btn-p
 #memory-list button { width: 100%; text-align: left; background: #faf8f4; border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.8rem; font: inherit; cursor: pointer; }
 #memory-list button:hover { border-color: var(--primary); box-shadow: 0 0 14px rgba(95,178,154,.4); }
 .remind-list { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+
+
+/* ---------- Coordinated product and conversion release ---------- */
+.product-grid { display:grid; grid-template-columns:1fr; gap:1rem; align-items:stretch; }
+@media (min-width:820px) { .product-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.15rem; } }
+.product-card { display:flex; flex-direction:column; min-width:0; overflow:hidden; background:#fff; border:1px solid var(--line); border-radius:22px; box-shadow:var(--shadow); }
+.product-card img { display:block; width:100%; height:220px; object-fit:cover; object-position:center; background:var(--primary-soft); }
+.product-content { display:flex; flex-direction:column; align-items:flex-start; flex:1; padding:1.2rem; }
+.product-kicker { color:var(--primary-dark); font-size:.75rem; font-weight:900; letter-spacing:.08em; }
+.product-content h3 { margin:.35rem 0 .5rem; font-size:1.25rem; }
+.product-content p { color:var(--ink-soft); }
+.product-content ul { padding-left:1.2rem; color:var(--ink-soft); font-size:.92rem; }
+.product-content li { margin:.35rem 0; }
+.product-price { margin:auto 0 .8rem !important; padding-top:.5rem; font-family:var(--font-head); font-weight:900; font-size:1.8rem; color:var(--ink) !important; }
+.product-price span { font-family:var(--font-body); font-size:.82rem; font-weight:600; color:var(--ink-soft); }
+.product-content .btn-row { margin-top:.3rem; width:100%; }
+.product-content .btn-row .btn { flex:1 1 auto; }
+.product-card-bundle { border:2px solid var(--primary); box-shadow:0 0 0 3px rgba(95,178,154,.12),var(--shadow); }
+.product-note { margin:1rem auto 0; max-width:760px; text-align:center; color:var(--ink-soft); font-size:.85rem; }
+.timer-help { margin:.25rem 0 .8rem; color:var(--ink-soft); font-size:.84rem; line-height:1.5; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline:3px solid #256f58; outline-offset:3px; }
